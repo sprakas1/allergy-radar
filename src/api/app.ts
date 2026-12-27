@@ -2,12 +2,12 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { formatDailyDigest } from "../lib/alerts.ts";
 import { buildDashboardRows, uniqueStationSpecies, windRiskFor } from "../lib/dashboard.ts";
-import { nearestStations } from "../lib/geo.ts";
+import { isValidCoord, nearestStations } from "../lib/geo.ts";
 import { attachDistance, fetchStationSnapshot, fetchStations, seedStations } from "../lib/nab.ts";
 import { deliverDigest, describeNotifySetup, type NotifyEnv } from "../lib/notify.ts";
 import { fetchGoogleForecast } from "../lib/pollen-forecast.ts";
 import { digestTokenAccepted } from "../lib/digest-auth.ts";
-import { DEFAULT_LOCATION, parseProfile } from "../lib/profile.ts";
+import { DEFAULT_LOCATION, PROFILE_VERSION, defaultProfile, mergeProfile, parseProfile } from "../lib/profile.ts";
 import { fetchServerWeather, weatherForRequest } from "../lib/server-weather.ts";
 import { searchLocations } from "../lib/weather.ts";
 import type { AllergyProfile } from "../lib/types.ts";
@@ -15,6 +15,7 @@ import type { AllergyProfile } from "../lib/types.ts";
 export type ApiEnv = NotifyEnv & {
   GOOGLE_POLLEN_API_KEY?: string;
   ALLERGY_PROFILE_JSON?: string;
+  NAMED_PROFILES_JSON?: string;
   ALERT_THRESHOLD?: string;
   /** Bearer token required to read ALLERGY_PROFILE_JSON or send notifications over HTTP. */
   DIGEST_API_TOKEN?: string;
@@ -31,6 +32,41 @@ app.get("/api/health", (c) =>
     googleForecast: Boolean(c.env?.GOOGLE_POLLEN_API_KEY),
   }),
 );
+
+function namedProfile(secret: string | undefined, user: string): AllergyProfile | null {
+  if (!secret || !user || user === "prototype" || Object.prototype.hasOwnProperty.call(Object.prototype, user)) {
+    return null;
+  }
+  try {
+    const profiles = JSON.parse(secret) as Record<string, Partial<AllergyProfile>>;
+    if (!profiles || typeof profiles !== "object" || Array.isArray(profiles)
+        || !Object.prototype.hasOwnProperty.call(profiles, user)) return null;
+
+    const patch = profiles[user];
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) return null;
+    const { version, location, stationId, allergens, timezone, alertThreshold } = patch;
+    if (version !== undefined && version !== PROFILE_VERSION) return null;
+    if (location !== undefined && (!location || typeof location.name !== "string" || !location.name.trim()
+        || !isValidCoord(location.latitude, location.longitude))) return null;
+    if (stationId != null && typeof stationId !== "string") return null;
+    if (timezone !== undefined && typeof timezone !== "string") return null;
+    if (alertThreshold !== undefined && typeof alertThreshold !== "string") return null;
+    if (allergens !== undefined && (!Array.isArray(allergens) || allergens.some(item => typeof item?.id !== "string"))) return null;
+    return parseProfile(mergeProfile(defaultProfile(), patch));
+  } catch {
+    // Never include the secret or JSON parser diagnostics in a response.
+    return null;
+  }
+}
+
+app.get("/api/profile", (c) => {
+  c.header("Cache-Control", "no-store, private");
+  const users = c.req.queries("user");
+  const user = users?.length === 1 ? users[0].trim() : "";
+  const profile = namedProfile(c.env?.NAMED_PROFILES_JSON, user);
+  if (!profile) return c.json({ error: "Profile not found" }, 404);
+  return c.json({ profile });
+});
 
 app.get("/api/stations", async (c) => {
   const lat = Number(c.req.query("lat"));

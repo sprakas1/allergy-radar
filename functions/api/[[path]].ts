@@ -1,4 +1,4 @@
 /// <reference types="@cloudflare/workers-types" />
-import { app } from "../../src/api/app.ts";
+import { app, type ApiEnv } from "../../src/api/app.ts";
 
-export const onRequest: PagesFunction = (context) => app.fetch(context.request, context.env);
+export const onRequest: PagesFunction<ApiEnv> = (context) => app.fetch(context.request, context.env);

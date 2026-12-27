@@ -1,3 +1,5 @@
+import { isValidCoord } from "./geo.ts";
+import { parseProfile, PROFILE_VERSION } from "./profile.ts";
 import { fetchWeather, validateWeather } from "./weather.ts";
 import type {
   AllergyProfile,
@@ -16,6 +18,25 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const json = (await res.json()) as T & { error?: string };
   if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`);
   return json;
+}
+
+export async function apiProfile(user: string, signal: AbortSignal): Promise<AllergyProfile | null> {
+  try {
+    const params = new URLSearchParams({ user });
+    const response = await fetch(`${BASE}/api/profile?${params}`, {
+      cache: "no-store",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    });
+    if (!response.ok) return null;
+    const { profile } = await response.json() as { profile?: AllergyProfile };
+    if (profile?.version !== PROFILE_VERSION || !profile.location?.name?.trim()
+        || !isValidCoord(profile.location.latitude, profile.location.longitude)
+        || !Array.isArray(profile.allergens)) return null;
+    const parsed = parseProfile(profile);
+    return parsed.allergens.length === profile.allergens.length ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function apiStations(lat: number, lon: number, q = ""): Promise<NabStation[]> {

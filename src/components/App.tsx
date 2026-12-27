@@ -5,55 +5,31 @@ import { buildDashboardRows, windRiskFor } from "../lib/dashboard.ts";
 import { localDate } from "../lib/dates.ts";
 import { nearestStations } from "../lib/geo.ts";
 import { seedStations } from "../lib/nab.ts";
-import { STORAGE_KEY, defaultProfile, mergeProfile, parseProfile, profileFromHash } from "../lib/profile.ts";
+import { loadNamedProfile, loadProfile, storeProfile } from "../lib/browser-profile.ts";
 import type { AllergyProfile, GoogleDayForecast, NabStation, StationSnapshot, WeatherSnapshot } from "../lib/types.ts";
 import { PersonalReadings, PollenForecast, PollenNow } from "./Readings.tsx";
 import { AlertDialog, AllergensDialog, LocationDialog } from "./Settings.tsx";
 import { WeatherForecast, WeatherNow } from "./Weather.tsx";
 import { Icon } from "./ui.tsx";
 
-function savedProfile(): AllergyProfile {
-  if (typeof window === "undefined") return defaultProfile();
-  let base = defaultProfile();
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored) base = parseProfile(JSON.parse(stored));
-  } catch {
-    // Private browsing may block storage. The list can still be edited in memory.
-  }
-  return base;
-}
-
-function readLink() {
-  if (typeof window === "undefined") return undefined;
-  const { hash, search } = window.location;
-  const params = new URLSearchParams(hash.slice(1));
-  if (params.has("profile") || params.has("a")) return profileFromHash(hash);
-  if (new URLSearchParams(search).has("profile")) return profileFromHash(search);
-  return undefined;
-}
-
-function loadProfile(base: AllergyProfile) {
-  const link = readLink();
-  return { profile: link ? mergeProfile(base, link) : base, link };
-}
-
-function storeProfile(profile: AllergyProfile): boolean {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export default function App() {
-  const [{ profile, link }, setState] = useState(() => loadProfile(savedProfile()));
+  const [{ profile, link, user }, setState] = useState(() => loadProfile());
   const [storageError, setStorageError] = useState(false);
   function save(next: AllergyProfile) {
-    setState({ profile: next, link: undefined });
+    setState({ profile: next, link: undefined, user: null });
     setStorageError(!storeProfile(next));
   }
+
+  useEffect(() => {
+    if (user === null) return;
+    const controller = new AbortController();
+    void loadNamedProfile(user, profile, controller.signal).then(next => {
+      if (controller.signal.aborted) return;
+      setState({ profile: next.profile, link: undefined, user: null });
+      setStorageError(next.storageError);
+    });
+    return () => controller.abort();
+  }, [user, profile]);
 
   const onNavigation = useEffectEvent(() => {
     const next = loadProfile(profile);
@@ -75,12 +51,13 @@ export default function App() {
   // Discard the previous city's weather and reports immediately when changing locations.
   return (
     <Dashboard key={`${profile.location.latitude},${profile.location.longitude}`}
-      profile={profile} save={save} storageError={storageError} invalidLink={link === null} />
+      profile={profile} loadingProfile={user !== null} save={save} storageError={storageError} invalidLink={link === null} />
   );
 }
 
-function Dashboard({ profile, save, storageError, invalidLink }: {
+function Dashboard({ profile, loadingProfile, save, storageError, invalidLink }: {
   profile: AllergyProfile;
+  loadingProfile: boolean;
   save: (next: AllergyProfile) => void;
   storageError: boolean;
   invalidLink: boolean;
@@ -101,6 +78,7 @@ function Dashboard({ profile, save, storageError, invalidLink }: {
   }, [stations, profile.stationId]);
 
   useEffect(() => {
+    if (loadingProfile) return;
     let cancelled = false;
     // The current weather, optional forecast and station can finish independently.
     void apiWeather(latitude, longitude)
@@ -112,9 +90,9 @@ function Dashboard({ profile, save, storageError, invalidLink }: {
       .catch(() => nearestStations(seedStations(), latitude, longitude, 8))
       .then(nearby => { if (!cancelled) setStations(nearby); });
     return () => { cancelled = true; };
-  }, [latitude, longitude, attempt]);
+  }, [latitude, longitude, attempt, loadingProfile]);
 
-  const id = profile.stationId;
+  const id = loadingProfile ? undefined : profile.stationId;
   useEffect(() => {
     if (!id) return;
     let cancelled = false;

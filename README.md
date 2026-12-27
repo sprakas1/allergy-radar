@@ -131,6 +131,14 @@ Docker:
 docker compose up --build
 ```
 
+### Optional named profiles
+
+Set `NAMED_PROFILES_JSON` on the server handling `/api/profile`. Use an [encrypted Pages secret](https://developers.cloudflare.com/pages/functions/bindings/#secrets) with the raw JSON object, or pass it as an environment variable to the self-hosted server. See [`.env.example`](.env.example) for a fictional Austin profile. Keep real values out of Git and client-side configuration.
+
+Open `/?user=alex` to load the example. Handles are case-sensitive. Each entry can supply part or all of a profile. Omitted fields use the Austin defaults and an explicit allergen list replaces the default list. The app clears the handle from the address bar and saves successful imports in this browser. A failed lookup leaves the saved profile intact.
+
+**Anyone who knows the handle can read the profile.** Use a long, random handle. Query strings can appear in request logs. For restricted access, protect both the site and the API with authentication.
+
 ---
 
 ## Notification channels
@@ -183,7 +191,7 @@ This project is not affiliated with AAAAI, NAB, or the Georgetown clinic. It is 
 
 This is a **public** repo. There is no lab report, no patient name, ZIP, suburb, or real IgE panel in git. The default profile is a generic **Austin, Texas** Central Texas checklist, pinned to the public Georgetown NAB station.
 
-**Visitor selections stay in the browser.** Allergen checklist, sensitivity, location, and station are stored only in `localStorage` (`allergy-radar:profile:v1`) and optional URL hash. The public dashboard formats the Daily Alert Preview client-side. It does not read Worker secrets.
+**Edits stay in the browser.** The dashboard saves changes in `localStorage` (`allergy-radar:profile:v1`). Shared links can include a profile in the URL hash. [Named profiles](#optional-named-profiles) load a copy from the server. Edits do not update that copy. The dashboard formats the Daily Alert Preview locally.
 
 **Self-hosted personal profiles do not belong in git.** Put a real `allergy-profile.json` next to the app (the file is gitignored) or store it as the encrypted Cloudflare Worker secret `ALLERGY_PROFILE_JSON`. Do not paste a real profile into issues, PRs, or `allergy-profile.example.json`.
 
