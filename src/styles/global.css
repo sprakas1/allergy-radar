@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", serif;
+  --font-sans: "Source Sans 3", "Segoe UI", Helvetica, Arial, sans-serif;
+  --color-paper: #f4efe6;
+  --color-paper-deep: #ebe4d6;
+  --color-ink: #1c1915;
+  --color-ink-soft: #5c564c;
+  --color-card: #fffcf7;
+  --color-line: #ddd4c4;
+  --color-sage: #2f5d3a;
+  --color-sage-soft: #dce8dc;
+  --color-sky: #24556e;
+  --color-rust: #9a4a1a;
+  --color-danger: #9b1c1c;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  min-height: 100vh;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+::selection {
+  background: #c5dcc8;
+}
+
+input,
+select,
+textarea,
+button {
+  font-family: inherit;
+}
+
+.severity-none {
+  background: #eef1ea;
+  color: #3f4a3d;
+}
+.severity-low {
+  background: #e4f0c9;
+  color: #3d5a12;
+}
+.severity-moderate {
+  background: #f8e3b0;
+  color: #6b4a08;
+}
+.severity-high {
+  background: #f3c9a8;
+  color: #7a3410;
+}
+.severity-very-high {
+  background: #f3c0c0;
+  color: #7f1515;
+}
