@@ -47,6 +47,14 @@ describe("daily report", () => {
     expect(details).toContain("Pollen stations don’t measure dust mites.");
   });
 
+  it("keeps scientific abbreviations in both home descriptions", () => {
+    const allergens = ["dust-mite-pteronyssinus", "dust-mite-farinae"].map(id => ({ ...profile.allergens[0], id }));
+    const { summary, details } = render(report, { ...profile, allergens });
+    const sentence = "Pollen stations don’t measure dust mite (D. pteronyssinus) and dust mite (D. farinae).";
+    expect(summary).toContain(sentence);
+    expect(details).toContain(sentence);
+  });
+
   it("uses a separate zero count ahead of a higher group count and labels a combined mold reading once", () => {
     const snapshot = { ...report, counts: normalizeCollections([
       { value: 75, allergen: { name: "Poaceae", commonName: "Grass family", category: "GRASS", type: "POLLEN" } },
@@ -57,6 +65,7 @@ describe("daily report", () => {
     const list = { ...profile, allergens: ["bermuda", "penicillium", "aspergillus"].map(id => ({ ...item, id })) };
     const { summary, details } = render(snapshot, list);
     expect(summary).toContain("Aspergillus and Penicillium mold was low.");
+    expect(summary).toContain("No Bermuda grass detected.");
     expect(summary).not.toContain("Pine family");
     expect(details).toContain("The station counts both molds together.");
     expect(details).toMatch(/None detected<[^>]+><p[^>]*>Bermuda grass/);

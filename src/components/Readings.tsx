@@ -1,4 +1,4 @@
-import { groupReadings, readingName, summarizeReadings, uniqueStationSpecies } from "../lib/dashboard.ts";
+import { groupReadings, inlineName, readingName, summarizeReadings, uniqueStationSpecies } from "../lib/dashboard.ts";
 import { calendarDaysBetween, formatIsoDate, parseIsoDate } from "../lib/dates.ts";
 import { formatDistance } from "../lib/geo.ts";
 import { disagreement } from "../lib/pollen-forecast.ts";
@@ -12,11 +12,11 @@ type ReportProps = {
   chooseCity: () => void;
 };
 
-function names(rows: DashboardRow[], labelFor = (row: DashboardRow) => row.allergen.shortLabel) {
-  const labels = rows.map(labelFor);
-  return new Intl.ListFormat("en").format(labels.map((label, index) =>
-    index === 0 || /^(American|Arizona|Bahia|Bermuda|English|Johnson|Russian|Timothy|Virginia) /.test(label) ? label : label[0].toLowerCase() + label.slice(1),
-  ));
+function names(rows: DashboardRow[], position: "start" | "inline" = "start", labelFor = (row: DashboardRow) => row.allergen.shortLabel) {
+  return new Intl.ListFormat("en").format(rows.map((row, index) => {
+    const label = labelFor(row);
+    return index === 0 && position === "start" ? label : inlineName(label);
+  }));
 }
 
 function Summary({ rows, snapshot, edit, chooseCity, retry }: ReportProps & { retry: () => void }) {
@@ -25,7 +25,7 @@ function Summary({ rows, snapshot, edit, chooseCity, retry }: ReportProps & { re
     return (
       <>
         <h2>{rows.length ? "You’re tracking allergens at home" : "What are you allergic to?"}</h2>
-        <p>{rows.length ? `Pollen stations don’t measure ${names(rows).toLowerCase()}.` : "Choose the pollen and mold you want to follow."}</p>
+        <p>{rows.length ? `Pollen stations don’t measure ${names(rows, "inline")}.` : "Choose the pollen and mold you want to follow."}</p>
         <button className="text-button" onClick={edit}>Choose allergens</button>
       </>
     );
@@ -178,12 +178,12 @@ export function PersonalReadings({ rows, snapshot, edit, chooseCity }: ReportPro
             {quiet.length > 0 && (
               <div className="py-3.5">
                 <h3 className="font-semibold">None detected</h3>
-                <p className="text-ink-soft">{names(quiet.map(group => group[0]), readingName)}</p>
+                <p className="text-ink-soft">{names(quiet.map(group => group[0]), "start", readingName)}</p>
                 {quietGroups.map(group => {
                   const family = group.find(row => row.familyMatch)!;
                   return (
                     <p key={family.allergen.id} className="mt-1 text-sm text-ink-soft">
-                      {readingName(family)} · You track {names(group.filter(row => row.familyMatch))}.
+                      {readingName(family)} · You track {names(group.filter(row => row.familyMatch), "inline")}.
                     </p>
                   );
                 })}
@@ -195,7 +195,7 @@ export function PersonalReadings({ rows, snapshot, edit, chooseCity }: ReportPro
         {indoor.length > 0 && (
           <div className="py-3.5">
             <h3 className="flex items-center gap-2 font-semibold"><Icon name="home" size={17} /> At home</h3>
-            <p className="text-ink-soft">Pollen stations don’t measure {names(indoor).toLowerCase()}.</p>
+            <p className="text-ink-soft">Pollen stations don’t measure {names(indoor, "inline")}.</p>
           </div>
         )}
         {forecasts.length > 0 && (

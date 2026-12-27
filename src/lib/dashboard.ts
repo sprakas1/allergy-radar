@@ -112,8 +112,15 @@ export function groupReadings(rows: DashboardRow[]) {
   return Array.from(groups.values());
 }
 
-function listNames(names: string[], type: "conjunction" | "disjunction" = "conjunction") {
-  const visible = names.slice(0, 3).map((name, i) => i ? name.toLowerCase() : name);
+// Only common names lose their initial capital in the middle of a sentence.
+export function inlineName(name: string) {
+  if (/^(American|Arizona|Bahia|Bermuda|English|Johnson|Russian|Timothy|Virginia)\b/.test(name)) return name;
+  if (/^(Alternaria|Aspergillus|Cladosporium|Penicillium|Salsola|Cynodon|Paspalum|Sorghum|Lolium|Phleum)\b/.test(name)) return name;
+  return name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+function listNames(names: string[], position: "start" | "inline", type: "conjunction" | "disjunction" = "conjunction") {
+  const visible = names.slice(0, 3).map((name, i) => i === 0 && position === "start" ? name : inlineName(name));
   if (names.length > 3) visible.push(`${names.length - 3} more`);
   return new Intl.ListFormat("en", { type }).format(visible);
 }
@@ -134,11 +141,11 @@ export function summarizeReadings(rows: DashboardRow[]): { title: string; detail
   }
   const sentences = Array.from(groups, ([severity, names]) => {
     const verb = names.length === 1 && names[0] !== "Lamb’s quarters" ? "was" : "were";
-    return `${listNames(names)} ${verb} ${severity.replace("-", " ")}.`;
+    return `${listNames(names, "start")} ${verb} ${severity.replace("-", " ")}.`;
   });
   const quiet = measured.filter(r => r.bucket === "undetected");
   if (quiet.length && quiet.length <= 3) {
-    const names = listNames(quiet.map(readingName), "disjunction").toLowerCase();
+    const names = listNames(quiet.map(readingName), "inline", "disjunction");
     sentences.push(`No ${names} detected.`);
   } else if (!sentences.length) {
     sentences.push(missing.length
@@ -151,7 +158,7 @@ export function summarizeReadings(rows: DashboardRow[]): { title: string; detail
   }
   if (missing.length) {
     sentences.push(missing.length <= 3
-      ? `No reading for ${listNames(missing.map(r => r.allergen.shortLabel)).toLowerCase()}.`
+      ? `No reading for ${listNames(missing.map(r => r.allergen.shortLabel), "inline")}.`
       : "Some readings are missing from this report.");
   }
   return { title: sentences[0], detail: sentences.slice(1).join(" ") };
