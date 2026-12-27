@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "location": {
+    "name": "Austin, Texas",
+    "latitude": 30.2672,
+    "longitude": -97.7431,
+    "admin1": "Texas",
+    "country": "United States",
+    "timezone": "America/Chicago"
+  },
+  "stationId": "a5373fe8-6339-4b24-ae91-a983904e6f45",
+  "allergens": [
+    { "id": "mountain-cedar", "sensitivity": "strong" },
+    { "id": "oak", "sensitivity": "moderate" },
+    { "id": "elm", "sensitivity": "moderate" },
+    { "id": "ash", "sensitivity": "moderate" },
+    { "id": "pecan", "sensitivity": "moderate" },
+    { "id": "hackberry", "sensitivity": "mild" },
+    { "id": "grass", "sensitivity": "moderate" },
+    { "id": "bermuda", "sensitivity": "moderate" },
+    { "id": "ragweed", "sensitivity": "moderate" },
+    { "id": "total-mold", "sensitivity": "mild" },
+    { "id": "dust-mites", "sensitivity": "mild" }
+  ],
+  "alertThreshold": "moderate",
+  "timezone": "America/Chicago"
+}
