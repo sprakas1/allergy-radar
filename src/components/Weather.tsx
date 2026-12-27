@@ -126,7 +126,8 @@ export function WeatherForecast({ weather }: { weather: WeatherSnapshot }) {
               <td><ForecastIcon code={day.weatherCode} /></td>
               <td className="font-semibold">{Math.round(day.tempMaxF)}°</td>
               <td className="text-ink-soft">{Math.round(day.tempMinF)}°</td>
-              <td>{Math.round(day.windGustMaxMph)} <span className="text-sm text-ink-soft">mph</span></td>
+              <td>{day.windGustMaxMph == null ? <span aria-label="Unavailable">—</span> :
+                <>{Math.round(day.windGustMaxMph)} <span className="text-sm text-ink-soft">mph</span></>}</td>
             </tr>
           ))}
         </tbody>

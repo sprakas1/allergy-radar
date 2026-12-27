@@ -36,6 +36,7 @@ export function buildDashboardRows(
     const hits = (snapshot?.counts ?? []).filter((c) => c.canonicalId === sel.id);
     const best = hits.reduce<(typeof hits)[0] | undefined>((acc, row) => {
       if (!acc) return row;
+      if (row.familyMatch !== acc.familyMatch) return row.familyMatch ? acc : row;
       return row.count > acc.count ? row : acc;
     }, undefined);
     const count = best?.count ?? null;
@@ -48,6 +49,7 @@ export function buildDashboardRows(
       severity: best?.severity ?? "none",
       nabName: best?.nabName,
       familyMatch: best?.familyMatch ?? false,
+      groupLabel: best?.groupLabel,
       matchNote: best?.matchNote ?? allergen.notes,
       forecast: todayForecast?.plants.find((p) => p.canonicalId === sel.id) ?? null,
     });
@@ -70,9 +72,10 @@ export function windRiskFor(
   if (!weather) return null;
   const hasActiveOutdoorPollen = rows.some((r) => r.bucket === "detected");
   const today = weather.daily[0];
+  if (weather.current.windGustMph == null && today?.windGustMaxMph == null) return null;
   return calculateWindRisk({
-    windGustMph: Math.max(weather.current.windGustMph, today?.windGustMaxMph ?? 0),
-    precipitationMm: weather.current.precipitationMm + (today?.precipitationMm ?? 0),
+    windGustMph: Math.max(weather.current.windGustMph ?? 0, today?.windGustMaxMph ?? 0),
+    precipitationMm: today?.precipitationMm == null ? null : (weather.current.precipitationMm ?? 0) + today.precipitationMm,
     humidityPct: weather.current.humidityPct,
     hasActiveOutdoorPollen,
   });
@@ -91,14 +94,9 @@ export function uniqueStationSpecies(snapshot: StationSnapshot) {
 }
 
 // A station may report one reading for several entries on the list, such as all grasses.
-function readingName(row: DashboardRow): string {
+export function readingName(row: DashboardRow): string {
+  if (row.groupLabel) return row.groupLabel;
   if (row.allergen.category === "grass" && (row.familyMatch || row.allergen.id === "grass")) return "Grass pollen";
-  if (row.familyMatch) {
-    if (row.allergen.category === "weed") return "Weed pollen";
-    if (row.allergen.id === "mountain-cedar") return "Cedar and juniper pollen";
-    if (row.allergen.id === "cypress") return "Cypress family pollen";
-    return "Pine family pollen";
-  }
   return row.allergen.shortLabel;
 }
 
@@ -135,7 +133,7 @@ export function summarizeReadings(rows: DashboardRow[]): { title: string; detail
     groups.set(row.severity, names);
   }
   const sentences = Array.from(groups, ([severity, names]) => {
-    const verb = names.length === 1 ? "was" : "were";
+    const verb = names.length === 1 && names[0] !== "Lamb’s quarters" ? "was" : "were";
     return `${listNames(names)} ${verb} ${severity.replace("-", " ")}.`;
   });
   const quiet = measured.filter(r => r.bucket === "undetected");

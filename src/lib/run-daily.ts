@@ -3,7 +3,7 @@ import type { NotifyEnv } from "./notify.ts";
 import { deliverDigest } from "./notify.ts";
 import { fetchStationSnapshot } from "./nab.ts";
 import { parseProfile } from "./profile.ts";
-import { fetchWeather } from "./weather.ts";
+import { fetchServerWeather } from "./server-weather.ts";
 import { windRiskFor, buildDashboardRows } from "./dashboard.ts";
 import type { AllergyProfile } from "./types.ts";
 
@@ -28,7 +28,7 @@ export async function runDailyNotify(
     lat: profile.location.latitude,
     lon: profile.location.longitude,
   });
-  const weather = await fetchWeather(profile.location.latitude, profile.location.longitude).catch(() => null);
+  const weather = await fetchServerWeather(profile.location.latitude, profile.location.longitude).catch(() => null);
   const rows = buildDashboardRows(profile, snapshot, null);
   const wind = windRiskFor(weather, rows);
   const digest = formatDailyDigest({ profile, snapshot, wind });

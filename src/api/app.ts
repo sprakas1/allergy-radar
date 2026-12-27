@@ -8,7 +8,8 @@ import { deliverDigest, describeNotifySetup, type NotifyEnv } from "../lib/notif
 import { fetchGoogleForecast } from "../lib/pollen-forecast.ts";
 import { digestTokenAccepted } from "../lib/digest-auth.ts";
 import { DEFAULT_LOCATION, parseProfile } from "../lib/profile.ts";
-import { fetchWeather, searchLocations } from "../lib/weather.ts";
+import { fetchServerWeather, weatherForRequest } from "../lib/server-weather.ts";
+import { searchLocations } from "../lib/weather.ts";
 import type { AllergyProfile } from "../lib/types.ts";
 
 export type ApiEnv = NotifyEnv & {
@@ -68,16 +69,17 @@ app.get("/api/counts", async (c) => {
 });
 
 app.get("/api/weather", async (c) => {
-  const lat = Number(c.req.query("lat"));
-  const lon = Number(c.req.query("lon"));
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-    return c.json({ error: "lat and lon are required" }, 400);
+  const lat = Number(c.req.query("lat")?.trim() || NaN);
+  const lon = Number(c.req.query("lon")?.trim() || NaN);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    return c.json({ error: "Valid coordinates are required." }, 400);
   }
   try {
-    const weather = await fetchWeather(lat, lon);
+    const weather = await weatherForRequest(c.req.url, lat, lon);
     return c.json({ weather });
-  } catch (err) {
-    return c.json({ error: err instanceof Error ? err.message : String(err) }, 502);
+  } catch {
+    c.header("Cache-Control", "no-store");
+    return c.json({ error: "Weather is unavailable." }, 502);
   }
 });
 
@@ -142,7 +144,7 @@ async function buildDigestResponse(profile: AllergyProfile, env: ApiEnv | undefi
     lat: profile.location.latitude,
     lon: profile.location.longitude,
   });
-  const weather = await fetchWeather(profile.location.latitude, profile.location.longitude).catch(() => null);
+  const weather = await fetchServerWeather(profile.location.latitude, profile.location.longitude).catch(() => null);
   const rows = buildDashboardRows(profile, snapshot, null);
   const wind = windRiskFor(weather, rows);
   const digest = formatDailyDigest({ profile, snapshot, wind });

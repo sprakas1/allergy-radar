@@ -40,11 +40,27 @@ describe("daily report", () => {
     expect(summary).toContain("Last measured");
     expect(summary).toContain("Dec 23, 2026");
     expect(summary).not.toContain("Dec 27");
-    expect(summary).toContain("Cedar and juniper pollen was high.");
+    expect(summary).toContain("Cypress family pollen was high.");
     expect(details).toContain("201 grains/m³");
     expect(details).toMatch(/None detected<[^>]+><p[^>]*>Oak<\/p>/);
     expect(details).toContain("No reading from this station");
     expect(details).toContain("Pollen stations don’t measure dust mites.");
+  });
+
+  it("uses a separate zero count ahead of a higher group count and labels a combined mold reading once", () => {
+    const snapshot = { ...report, counts: normalizeCollections([
+      { value: 75, allergen: { name: "Poaceae", commonName: "Grass family", category: "GRASS", type: "POLLEN" } },
+      { value: 0, allergen: { name: "Cynodon dactylon", commonName: "Bermuda grass", category: "GRASS", type: "POLLEN" } },
+      { value: 34, allergen: { name: "Aspergillus/Penicillium", commonName: "", category: "MOLD", type: "SPORE" } },
+    ]) };
+    const item = profile.allergens[1];
+    const list = { ...profile, allergens: ["bermuda", "penicillium", "aspergillus"].map(id => ({ ...item, id })) };
+    const { summary, details } = render(snapshot, list);
+    expect(summary).toContain("Aspergillus and Penicillium mold was low.");
+    expect(summary).not.toContain("Pine family");
+    expect(details).toContain("The station counts both molds together.");
+    expect(details).toMatch(/None detected<[^>]+><p[^>]*>Bermuda grass/);
+    expect(details.split("All station readings")[0].match(/34 spores/g)).toHaveLength(1);
   });
 
   it("does not report a quiet day when a station is loading or unavailable", () => {

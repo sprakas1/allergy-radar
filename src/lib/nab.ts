@@ -94,6 +94,7 @@ export function normalizeCollections(
 ): NormalizedCount[] {
   const rows: NormalizedCount[] = [];
   for (const item of collections) {
+    if (!Number.isFinite(item.value) || item.value < 0) continue;
     const matches = matchSpecies(item.allergen.name, item.allergen.commonName);
     const unit = item.allergen.type === "SPORE" || item.allergen.category === "MOLD" ? "spores/m³" : "grains/m³";
     const severity = severityFromCount(item.value, item.allergen.category, scales);
@@ -123,6 +124,7 @@ export function normalizeCollections(
         severity,
         familyMatch: match.familyMatch,
         matchNote: match.note,
+        groupLabel: match.groupLabel,
       });
     }
   }
@@ -243,7 +245,7 @@ export async function fetchClinicFallback(origin?: { lat: number; lon: number })
           allergen: { name: row.name, commonName: row.name, category: group.category, type: group.type },
         });
       }
-    } else {
+    } else if (Number.isFinite(block.count)) {
       collections.push({
         value: Math.round(block.count),
         allergen: {

@@ -1,161 +1,102 @@
-import { ALLERGENS } from "./allergens.ts";
+import { ALLERGENS, ALLERGEN_BY_ID, normalizeName } from "./allergens.ts";
 import type { AllergenDefinition } from "./types.ts";
 
-const STOP = new Set(["family", "pollen", "all", "types", "with", "air", "bladders", "the", "and"]);
-
-export function normalizeName(raw: string): string {
-  return raw
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-function tokens(raw: string): Set<string> {
-  return new Set(normalizeName(raw).split(" ").filter((t) => t.length > 1 && !STOP.has(t)));
-}
+export { normalizeName };
 
 export interface SpeciesMatch {
   allergen: AllergenDefinition;
   familyMatch: boolean;
+  groupLabel?: string;
   note?: string;
 }
 
-const GRASS_SPECIES = new Set(["bermuda", "bahia", "johnson", "perennial-rye", "timothy"]);
-const CHENO_AMARANTH = new Set(["lambs-quarter", "russian-thistle", "pigweed"]);
+function direct(id: string): SpeciesMatch {
+  return { allergen: ALLERGEN_BY_ID[id], familyMatch: false };
+}
 
-/**
- * Map a NAB (or Google / clinic) species name onto zero or more canonical IDs.
- * One station row can legitimately feed several user selections (e.g. Poaceae →
- * General Grass plus a selected grass species, with an honesty note).
- */
+// The common name on a combined NAB row often lists examples. None of them
+// has an individual count unless it also appears on a separate row.
+function shared(ids: string[], groupLabel: string, note: string): SpeciesMatch[] {
+  return ids.map(id => ({ allergen: ALLERGEN_BY_ID[id], familyMatch: true, groupLabel, note }));
+}
+
+const species = [
+  { id: "arizona-ash", parent: "ash", genus: "fraxinus", label: "Ash" },
+  { id: "virginia-live-oak", parent: "oak", genus: "quercus", label: "Oak" },
+  { id: "american-elm", parent: "elm", genus: "ulmus", label: "Elm" },
+  { id: "short-ragweed", parent: "ragweed", genus: "ambrosia", label: "Ragweed" },
+  { id: "english-plantain", parent: "plantain", genus: "plantago", label: "Plantain" },
+];
+
+const grassIds = ALLERGENS.filter(a => a.category === "grass" && a.id !== "grass").map(a => a.id);
+
+function matchesAlias(id: string, text: string) {
+  return ALLERGEN_BY_ID[id].aliases.some(alias => ` ${text} `.includes(` ${normalizeName(alias)} `));
+}
+
 export function matchSpecies(name: string, commonName = ""): SpeciesMatch[] {
-  const hay = normalizeName(`${name} ${commonName}`);
-  const hayTokens = tokens(`${name} ${commonName}`);
-  if (!hay) return [];
+  const taxon = normalizeName(name);
+  const common = normalizeName(commonName);
+  const text = `${taxon} ${common}`.trim();
+  if (!text) return [];
 
-  const hits: SpeciesMatch[] = [];
-
-  for (const allergen of ALLERGENS) {
-    if (allergen.indoor) continue;
-    const result = scoreAllergen(allergen, hay, hayTokens, name, commonName);
-    if (result) hits.push(result);
+  if (/\b(cupressaceae|cypress family)\b/.test(text)) {
+    return shared(["mountain-cedar", "cypress"], "Cypress family pollen",
+      "One count covers junipers, including mountain cedar, and cypresses.");
+  }
+  if (/\b(juniperus ashei|ashe juniper|mountain cedar)\b/.test(text)) return [direct("mountain-cedar")];
+  if (/^juniperus (?!spp?$)/.test(taxon) || /^cedrus\b/.test(taxon)) return [];
+  if (/\b(juniper|juniperus|cedar)\b/.test(text)) {
+    return shared(["mountain-cedar"], "Cedar and juniper pollen", "The station groups cedars and junipers together.");
+  }
+  if (/\bpinaceae\b|\bpine family\b/.test(text)) {
+    return shared(["pine"], "Pine family pollen", "This count includes other trees in the pine family.");
+  }
+  if (/\b(gramineae|poaceae|grass family|graminales|all grasses)\b/.test(text)
+      || /^(grass|grasses|grass pollen)$/.test(taxon || common)) {
+    return [direct("grass"), ...shared(grassIds, "Grass pollen", "The station counts all grasses together.")];
+  }
+  for (const id of grassIds) {
+    const botanical = normalizeName(ALLERGEN_BY_ID[id].scientific);
+    const genus = botanical.split(" ")[0];
+    if (text.includes(botanical) || text.includes(normalizeName(ALLERGEN_BY_ID[id].label))) return [direct(id)];
+    if (taxon === genus || taxon === `${genus} spp` || (id === "perennial-rye" && /^(ryegrass|rye grass)$/.test(taxon))) {
+      const label = ALLERGEN_BY_ID[id].scientific.split(" ")[0];
+      return shared([id], `${label} pollen`, "This count includes related grasses.");
+    }
+    if (taxon.startsWith(`${genus} `)) return [];
+  }
+  if (/\b(chenopodiaceae|amaranthaceae|cheno am|cheno amaranth|chenopod(s|ium)? amaranth(s|us)?)\b/.test(text)) {
+    return shared(["lambs-quarter", "russian-thistle", "pigweed"], "Chenopod and amaranth pollen",
+      "One count covers lamb’s quarters, Russian thistle and related weeds.");
+  }
+  if (/^(chenopodium|chenopod|goosefoot)( spp?)?$/.test(taxon || common) && !/album|lamb s quarter|lambs quarter/.test(text)) {
+    return shared(["lambs-quarter"], "Goosefoot pollen", "This count includes several types of goosefoot.");
+  }
+  if (/^salsola( spp?)?$/.test(taxon || common) && !/russian thistle/.test(text)) {
+    return shared(["russian-thistle"], "Salsola pollen", "This count includes Russian thistle and related weeds.");
+  }
+  if (/^chenopodium (?!album\b|spp?$)|^salsola (?!(tragus|kali)\b|spp?$)/.test(taxon)) return [];
+  if (/\b(aspergillus|asp)\b/.test(text) && /\b(penicillium|pen)\b/.test(text)) {
+    return shared(["aspergillus", "penicillium"], "Aspergillus and Penicillium mold",
+      "The station counts both molds together.");
+  }
+  if (/\b(other fungi|total fungi|total mold|unidentified fungi)\b/.test(text) || /^(mold|fungi)$/.test(taxon)) {
+    return [direct("total-mold")];
   }
 
-  return dedupe(hits);
-}
-
-function scoreAllergen(
-  allergen: AllergenDefinition,
-  hay: string,
-  hayTokens: Set<string>,
-  name: string,
-  commonName: string,
-): SpeciesMatch | null {
-  const aliases = allergen.aliases.map(normalizeName).filter(Boolean);
-
-  const exact = aliases.some((alias) => hay === alias || hayTokens.has(alias));
-  const phrase = aliases.some((alias) => alias.includes(" ") && hay.includes(alias));
-  const contained = aliases.some((alias) => alias.length >= 4 && hayTokens.has(alias));
-
-  if (allergen.id === "mountain-cedar") {
-    const isCypressOnly =
-      /\bcypress\b/.test(hay) && !/\bcedar\b|\bjuniper\b|\bcupressaceae\b/.test(hay);
-    if (isCypressOnly) return null;
-    if (/\bcupressaceae\b|\bjuniper\b|\bcedar\b|\bjuniperus\b/.test(hay)) {
-      const family = /\bcupressaceae\b/.test(hay);
-      return {
-        allergen,
-        familyMatch: family,
-        note: family
-          ? "Includes other junipers."
-          : undefined,
-      };
+  for (const { id, parent, genus, label } of species) {
+    if (matchesAlias(id, text)) return [direct(parent), direct(id)];
+    // A different named species (e.g. white oak) cannot stand in for this one.
+    if ([genus, parent, `${parent} pollen`, `${genus} spp`].includes(taxon || common)) {
+      return [direct(parent), ...shared([id], `${label} pollen`, `The station groups all types of ${label.toLowerCase()} together.`)];
     }
-    return exact || phrase || contained ? { allergen, familyMatch: false } : null;
   }
 
-  if (allergen.id === "cypress") {
-    if (/\bcypress\b|\btaxodium\b|\bcupressus\b/.test(hay)) {
-      return { allergen, familyMatch: false };
-    }
-    if (/\bcupressaceae\b/.test(hay) && !/\bcedar\b|\bjuniper\b/.test(hay)) {
-      return {
-        allergen,
-        familyMatch: true,
-        note: "The count covers the whole cypress family.",
-      };
-    }
-    return null;
-  }
-
-  if (GRASS_SPECIES.has(allergen.id)) {
-    if (exact || phrase || aliases.some((a) => hay.includes(a) && a.length > 4)) {
-      return { allergen, familyMatch: false };
-    }
-    if (/\b(gramineae|poaceae|grass family|graminales)\b/.test(hay) || hay === "grass") {
-      return {
-        allergen,
-        familyMatch: true,
-        note: "The station counts all grasses together.",
-      };
-    }
-    return null;
-  }
-
-  if (allergen.id === "grass") {
-    if (/\b(gramineae|poaceae|grass family|graminales)\b/.test(hay) || hay === "grass") {
-      return { allergen, familyMatch: false };
-    }
-    return null;
-  }
-
-  if (CHENO_AMARANTH.has(allergen.id)) {
-    const specific = aliases.filter((a) => !["chenopodiaceae", "amaranthaceae"].includes(a));
-    if (specific.some((a) => hay.includes(a))) {
-      return { allergen, familyMatch: false };
-    }
-    if (/\bchenopodiaceae\b|\bamaranthaceae\b|\bgoosefoot\b/.test(hay)) {
-      return {
-        allergen,
-        familyMatch: true,
-        note: "The station groups several related weeds together.",
-      };
-    }
-    return null;
-  }
-
-  if (allergen.id === "total-mold") {
-    if (/\b(other fungi|total fungi|total mold|unidentified fungi)\b/.test(hay) || hay === "mold" || hay === "fungi") {
-      return { allergen, familyMatch: false };
-    }
-    return null;
-  }
-
-  if (allergen.id === "pine") {
-    if (/\bpinaceae\b|\bpinus\b|\bpine\b/.test(hay)) return { allergen, familyMatch: /\bpinaceae\b/.test(hay) };
-    return null;
-  }
-
-  if (!(exact || phrase || contained)) return null;
-
-  if (allergen.id === "oak" && /\bpollen\b/.test(hay) && !/\boak\b|\bquercus\b/.test(hay)) return null;
-
-  void name;
-  void commonName;
-  return { allergen, familyMatch: false };
-}
-
-function dedupe(hits: SpeciesMatch[]): SpeciesMatch[] {
-  const seen = new Set<string>();
-  const out: SpeciesMatch[] = [];
-  for (const hit of hits) {
-    if (seen.has(hit.allergen.id)) continue;
-    seen.add(hit.allergen.id);
-    out.push(hit);
-  }
-  return out;
+  return ALLERGENS
+    .filter(a => !a.indoor && a.id !== "total-mold" && a.id !== "grass" && a.id !== "mountain-cedar")
+    .filter(a => matchesAlias(a.id, text))
+    .map(a => direct(a.id));
 }
 
 export function googlePlantToCanonical(code: string, displayName = ""): string | null {

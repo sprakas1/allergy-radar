@@ -21,7 +21,7 @@ export async function searchLocations(query: string, count = 6): Promise<GeoLoca
   url.searchParams.set("count", String(count));
   url.searchParams.set("language", "en");
   url.searchParams.set("format", "json");
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
   if (!res.ok) throw new Error(`Open-Meteo geocoding HTTP ${res.status}`);
   const json = (await res.json()) as GeocodeResult;
   return (json.results ?? []).map((r) => ({
@@ -51,7 +51,7 @@ export async function fetchWeather(latitude: number, longitude: number): Promise
   url.searchParams.set("temperature_unit", "fahrenheit");
   url.searchParams.set("timezone", "auto");
 
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
   if (!res.ok) throw new Error(`Open-Meteo forecast HTTP ${res.status}`);
   const json = (await res.json()) as {
     timezone: string;
@@ -76,8 +76,8 @@ export async function fetchWeather(latitude: number, longitude: number): Promise
     };
   };
 
-  if (!Number.isFinite(json.current.temperature_2m)) throw new Error("Missing temperature");
-  return {
+  return validateWeather({
+    source: "open-meteo",
     current: {
       time: json.current.time,
       weatherCode: json.current.weather_code,
@@ -98,5 +98,17 @@ export async function fetchWeather(latitude: number, longitude: number): Promise
       windGustMaxMph: json.daily.wind_gusts_10m_max[i],
       humidityMeanPct: json.daily.relative_humidity_2m_mean[i],
     })),
-  };
+  });
+}
+
+export function validateWeather(weather: WeatherSnapshot): WeatherSnapshot {
+  const { current, daily } = weather;
+  if (!current || !Number.isFinite(Date.parse(current.time)) ||
+      ![current.temperatureF, current.windSpeedMph, current.humidityPct].every(Number.isFinite) ||
+      !Array.isArray(daily) || !daily.length ||
+      daily.some(day => !Number.isFinite(Date.parse(day.date)) ||
+        !Number.isFinite(day.tempMinF) || !Number.isFinite(day.tempMaxF))) {
+    throw new Error("Incomplete weather report");
+  }
+  return weather;
 }

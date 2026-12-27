@@ -1,4 +1,4 @@
-import { buildDashboardRows } from "./dashboard.ts";
+import { buildDashboardRows, groupReadings, readingName } from "./dashboard.ts";
 import { freshnessNote, localDate } from "./dates.ts";
 import { stationLabel } from "./geo.ts";
 import { effectiveThreshold, meetsThreshold, SEVERITY_LABEL } from "./severity.ts";
@@ -9,10 +9,11 @@ function alertItems(profile: AllergyProfile, rows: DashboardRow[]): DigestItem[]
     meetsThreshold(row.severity, effectiveThreshold(profile.alertThreshold, row.sensitivity)),
   );
   const items: DigestItem[] = [];
-  for (const row of eligible) {
+  for (const group of groupReadings(eligible)) {
+    const row = group.find(r => r.familyMatch) ?? group[0];
     if (row.count === null || !row.unit) continue;
     items.push({
-      label: row.allergen.shortLabel,
+      label: readingName(row),
       severity: row.severity,
       count: row.count,
       unit: row.unit,

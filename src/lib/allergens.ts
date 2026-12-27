@@ -14,7 +14,6 @@ export const ALLERGENS: AllergenDefinition[] = [
       "cedar",
       "mountain cedar",
       "ashe juniper",
-      "cedrus",
       "juniper family",
     ],
     indoor: false,
@@ -38,6 +37,15 @@ export const ALLERGENS: AllergenDefinition[] = [
     indoor: false,
   },
   {
+    id: "virginia-live-oak",
+    category: "tree",
+    label: "Virginia live oak",
+    shortLabel: "Virginia live oak",
+    scientific: "Quercus virginiana",
+    aliases: ["virginia live oak", "southern live oak", "quercus virginiana"],
+    indoor: false,
+  },
+  {
     id: "elm",
     category: "tree",
     label: "Elm",
@@ -47,12 +55,30 @@ export const ALLERGENS: AllergenDefinition[] = [
     indoor: false,
   },
   {
+    id: "american-elm",
+    category: "tree",
+    label: "American elm",
+    shortLabel: "American elm",
+    scientific: "Ulmus americana",
+    aliases: ["american elm", "ulmus americana"],
+    indoor: false,
+  },
+  {
     id: "ash",
     category: "tree",
     label: "Ash",
     shortLabel: "Ash",
     scientific: "Fraxinus",
     aliases: ["fraxinus", "ash"],
+    indoor: false,
+  },
+  {
+    id: "arizona-ash",
+    category: "tree",
+    label: "Arizona ash",
+    shortLabel: "Arizona ash",
+    scientific: "Fraxinus velutina",
+    aliases: ["arizona ash", "velvet ash", "fraxinus velutina"],
     indoor: false,
   },
   {
@@ -96,8 +122,8 @@ export const ALLERGENS: AllergenDefinition[] = [
     category: "tree",
     label: "Mesquite",
     shortLabel: "Mesquite",
-    scientific: "Prosopis",
-    aliases: ["prosopis", "mesquite"],
+    scientific: "Prosopis / Neltuma",
+    aliases: ["prosopis", "neltuma", "mesquite"],
     indoor: false,
   },
   {
@@ -151,7 +177,7 @@ export const ALLERGENS: AllergenDefinition[] = [
     label: "Bermuda grass",
     shortLabel: "Bermuda grass",
     scientific: "Cynodon dactylon",
-    aliases: ["bermuda", "cynodon"],
+    aliases: ["bermuda", "bermudagrass", "cynodon"],
     indoor: false,
     notes: "Many stations count all grasses together.",
   },
@@ -161,7 +187,7 @@ export const ALLERGENS: AllergenDefinition[] = [
     label: "Bahia grass",
     shortLabel: "Bahia grass",
     scientific: "Paspalum notatum",
-    aliases: ["bahia", "paspalum"],
+    aliases: ["bahia", "bahiagrass", "paspalum"],
     indoor: false,
     notes: "Many stations count all grasses together.",
   },
@@ -171,7 +197,7 @@ export const ALLERGENS: AllergenDefinition[] = [
     label: "Johnson grass",
     shortLabel: "Johnson grass",
     scientific: "Sorghum halepense",
-    aliases: ["johnson", "sorghum"],
+    aliases: ["johnson", "johnsongrass", "sorghum"],
     indoor: false,
     notes: "Many stations count all grasses together.",
   },
@@ -181,7 +207,7 @@ export const ALLERGENS: AllergenDefinition[] = [
     label: "Perennial ryegrass",
     shortLabel: "Perennial ryegrass",
     scientific: "Lolium perenne",
-    aliases: ["perennial rye", "ryegrass", "lolium"],
+    aliases: ["perennial rye", "ryegrass", "rye grass", "lolium"],
     indoor: false,
     notes: "Many stations count all grasses together.",
   },
@@ -214,12 +240,21 @@ export const ALLERGENS: AllergenDefinition[] = [
     indoor: false,
   },
   {
+    id: "short-ragweed",
+    category: "weed",
+    label: "Short ragweed",
+    shortLabel: "Short ragweed",
+    scientific: "Ambrosia artemisiifolia",
+    aliases: ["short ragweed", "common ragweed", "ambrosia artemisiifolia", "ambrosia elatior"],
+    indoor: false,
+  },
+  {
     id: "marsh-elder",
     category: "weed",
     label: "Marsh elder",
     shortLabel: "Marsh elder",
     scientific: "Iva",
-    aliases: ["iva", "marsh elder", "marshelder", "highwater shrub"],
+    aliases: ["iva", "iva annua", "marsh elder", "marshelder", "highwater shrub"],
     indoor: false,
   },
   {
@@ -227,8 +262,8 @@ export const ALLERGENS: AllergenDefinition[] = [
     category: "weed",
     label: "Lamb’s quarters",
     shortLabel: "Lamb’s quarters",
-    scientific: "Chenopodium",
-    aliases: ["chenopodium", "lamb's quarter", "lambs quarter", "goosefoot", "chenopodiaceae"],
+    scientific: "Chenopodium album",
+    aliases: ["chenopodium", "chenopod", "lamb's quarter", "lambs quarter", "lamb’s quarters", "lambs quarters", "goosefoot", "chenopodiaceae"],
     indoor: false,
   },
   {
@@ -236,8 +271,8 @@ export const ALLERGENS: AllergenDefinition[] = [
     category: "weed",
     label: "Russian thistle",
     shortLabel: "Russian thistle",
-    scientific: "Salsola",
-    aliases: ["salsola", "russian thistle", "tumbleweed"],
+    scientific: "Salsola tragus",
+    aliases: ["salsola", "kali tragus", "salsola kali", "russian thistle", "tumbleweed"],
     indoor: false,
   },
   {
@@ -247,6 +282,15 @@ export const ALLERGENS: AllergenDefinition[] = [
     shortLabel: "Plantain",
     scientific: "Plantago",
     aliases: ["plantago", "plantain"],
+    indoor: false,
+  },
+  {
+    id: "english-plantain",
+    category: "weed",
+    label: "English plantain",
+    shortLabel: "English plantain",
+    scientific: "Plantago lanceolata",
+    aliases: ["english plantain", "ribwort plantain", "buckhorn plantain", "plantago lanceolata"],
     indoor: false,
   },
   {
@@ -282,7 +326,7 @@ export const ALLERGENS: AllergenDefinition[] = [
     label: "Penicillium",
     shortLabel: "Penicillium",
     scientific: "Penicillium",
-    aliases: ["penicillium"],
+    aliases: ["penicillium", "penicillium mold", "penicillium chrysogenum", "penicillium notatum"],
     indoor: false,
   },
   {
@@ -321,6 +365,24 @@ export const ALLERGENS: AllergenDefinition[] = [
     aliases: ["dust mite", "dermatophagoides"],
     indoor: true,
     notes: "Pollen stations don’t measure dust mites.",
+  },
+  {
+    id: "dust-mite-pteronyssinus",
+    category: "indoor",
+    label: "Dust mite (D. pteronyssinus)",
+    shortLabel: "Dust mite (D. pteronyssinus)",
+    scientific: "Dermatophagoides pteronyssinus",
+    aliases: ["european house dust mite", "der p", "dust mites"],
+    indoor: true,
+  },
+  {
+    id: "dust-mite-farinae",
+    category: "indoor",
+    label: "Dust mite (D. farinae)",
+    shortLabel: "Dust mite (D. farinae)",
+    scientific: "Dermatophagoides farinae",
+    aliases: ["american house dust mite", "der f", "dust mites"],
+    indoor: true,
   },
   {
     id: "pet-dander",
@@ -406,4 +468,18 @@ export const PRESETS: RegionalPreset[] = [
 
 export function allergensByCategory(category: AllergenCategory): AllergenDefinition[] {
   return ALLERGENS.filter((a) => a.category === category);
+}
+
+export function normalizeName(raw: string): string {
+  return raw.toLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export function searchAllergens(query: string): AllergenDefinition[] {
+  const compact = (text: string) => normalizeName(text).replaceAll(" ", "");
+  const term = compact(query);
+  return ALLERGENS.filter(a => [a.label, a.scientific, a.id, ...a.aliases]
+    .some(name => compact(name).includes(term)));
 }

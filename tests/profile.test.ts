@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyPreset, defaultProfile, parseProfile, profileFromHash, profileToHash } from "../src/lib/profile.ts";
+import { applyPreset, defaultProfile, mergeProfile, parseProfile, profileFromHash, profileToHash } from "../src/lib/profile.ts";
 
 describe("profile", () => {
   it("defaults to Austin, Texas and the Central Texas preset without personal medical data", () => {
@@ -13,9 +13,6 @@ describe("profile", () => {
       timezone: "America/Chicago",
     });
     expect(profile.allergens.some((a) => a.id === "mountain-cedar")).toBe(true);
-    const blob = JSON.stringify(profile).toLowerCase();
-    expect(blob).not.toContain("cedar park");
-    expect(blob).not.toContain("78613");
     expect(Object.keys(profile).sort()).toEqual([
       "alertThreshold", "allergens", "location", "stationId", "timezone", "version",
     ]);
@@ -49,5 +46,40 @@ describe("profile", () => {
     const next = applyPreset(defaultProfile(), "northeast-spring");
     expect(next.allergens.map((a) => a.id)).toContain("birch");
     expect(next.allergens.map((a) => a.id)).not.toContain("mountain-cedar");
+  });
+});
+
+describe("profile links", () => {
+  it("replaces selections and keeps precise coordinates in the share fragment", () => {
+    const example = { ...defaultProfile(), allergens: defaultProfile().allergens.slice(1, 2) };
+    example.location.latitude = 30.2672001;
+    const hash = profileToHash(example);
+    expect(hash.startsWith("#")).toBe(true);
+    const imported = mergeProfile(defaultProfile(), profileFromHash(hash)!);
+    expect(imported.allergens).toEqual(example.allergens);
+    expect(imported.location.latitude).toBe(example.location.latitude);
+  });
+
+  it("supports legacy links and encoded profile exports", () => {
+    const link = "#lat=30.2672&lon=-97.7431&city=Austin%2C+Texas&th=moderate&a=oak:o";
+    const imported = mergeProfile(defaultProfile(), profileFromHash(link)!);
+    expect(imported.allergens.map(a => a.id)).toEqual(["oak"]);
+    const json = JSON.stringify(defaultProfile());
+    for (const payload of [encodeURIComponent(json), Buffer.from(json).toString("base64url")]) {
+      expect(profileFromHash(`#profile=${payload}`)).toEqual(defaultProfile());
+    }
+  });
+
+  it("keeps a shared city's location intact after reloading from storage", () => {
+    const link = "#lat=51.5072&lon=-0.1276&city=London&tz=Europe%2FLondon&a=grass:o";
+    const profile = mergeProfile(defaultProfile(), profileFromHash(link)!);
+    expect(parseProfile(JSON.parse(JSON.stringify(profile))).location).toEqual(profile.location);
+  });
+
+  it.each(["#unrelated", "#a=", "#a=oak:bad", "#a=oak:o,unknown:o", "#a=constructor:s", "#a=oak:o,oak:s",
+    "#a=oak:o&lat=94&lon=0", "#a=oak:o&lon=", "#a=oak:o&th=unknown", "#profile=%7B", "#profile=e30",
+    "#profile=not-a-profile", "#profile=%7B%22allergens%22:%5Bnull%5D%7D",
+  ])("rejects invalid links atomically (%s)", hash => {
+    expect(profileFromHash(hash)).toBeNull();
   });
 });

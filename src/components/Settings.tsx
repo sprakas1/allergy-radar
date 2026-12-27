@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CATEGORY_LABEL, CATEGORY_ORDER, PRESETS, allergensByCategory } from "../lib/allergens.ts";
+import { CATEGORY_LABEL, CATEGORY_ORDER, PRESETS, searchAllergens } from "../lib/allergens.ts";
 import { apiGeocode, setupUrl } from "../lib/client-api.ts";
 import { formatDistance, nearestStations } from "../lib/geo.ts";
 import { seedStations } from "../lib/nab.ts";
@@ -140,6 +140,9 @@ function ProfileFiles({ profile, save }: Omit<SettingsProps, "close">) {
 export function AllergensDialog({ profile, save, close }: SettingsProps) {
   const [region, setRegion] = useState(PRESETS[0].id);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const results = searchAllergens(query);
+  const searching = !!query.trim();
   const items = profile.allergens;
   const currentRegion = PRESETS.find(preset => items.length === preset.allergenIds.length &&
     items.every(item => preset.allergenIds.includes(item.id)));
@@ -161,14 +164,19 @@ export function AllergensDialog({ profile, save, close }: SettingsProps) {
         {currentRegion && `You’re using the ${currentRegion.label} list. `}
         Choose your allergens and sensitivity. Changes are saved in this browser.
       </p>
+      <input type="search" aria-label="Search allergens" placeholder="Search common or scientific names"
+        className="control w-full" value={query} onChange={e => setQuery(e.target.value)} />
+      {!results.length && <p role="status">No matches. Try a different name.</p>}
       <div className="divide-y divide-line border-y border-line">
         {CATEGORY_ORDER.map(cat => {
-          const choices = allergensByCategory(cat);
+          const choices = results.filter(a => a.category === cat);
+          if (!choices.length) return null;
           const selected = choices.filter(choice => items.some(item => item.id === choice.id));
-          const open = openGroup === cat;
+          const open = searching || openGroup === cat;
           return (
             <section key={cat}>
               <h3>
+                {searching ? <span className="block py-2 font-semibold">{CATEGORY_LABEL[cat]}</span> :
                 <button className="flex w-full items-center justify-between gap-3 py-3.5 text-left"
                   onClick={() => setOpenGroup(open ? null : cat)} aria-expanded={open}>
                   <span>
@@ -178,7 +186,7 @@ export function AllergensDialog({ profile, save, close }: SettingsProps) {
                     )}
                   </span>
                   <span className={open ? "rotate-180" : ""}><Icon name="down" /></span>
-                </button>
+                </button>}
               </h3>
               {open && (
                 <>
@@ -191,10 +199,14 @@ export function AllergensDialog({ profile, save, close }: SettingsProps) {
                       const item = items.find(i => i.id === a.id);
                       return (
                         <li key={a.id} className="flex items-center gap-2">
-                          <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-2 py-1.5">
+                          <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 py-1.5">
                             <input className="size-5 shrink-0 accent-sage" type="checkbox" checked={!!item}
                               onChange={e => toggle(a.id, e.target.checked)} />
-                            <span>{a.label}</span>
+                            <span className="min-w-0 wrap-anywhere">
+                              {a.label}
+                              {searching && a.scientific !== a.label &&
+                                <span className="block text-sm text-ink-soft">{a.scientific}</span>}
+                            </span>
                           </label>
                           {item && (
                             <select aria-label={`${a.label} sensitivity`} value={item.sensitivity}

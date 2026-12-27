@@ -1,3 +1,4 @@
+import { fetchWeather, validateWeather } from "./weather.ts";
 import type {
   AllergyProfile,
   DailyDigest,
@@ -10,8 +11,8 @@ import type {
 
 const BASE = (import.meta.env.PUBLIC_API_BASE as string | undefined)?.replace(/\/$/, "") ?? "";
 
-async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`);
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, { signal });
   const json = (await res.json()) as T & { error?: string };
   if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`);
   return json;
@@ -39,8 +40,13 @@ export async function apiCounts(
 
 export async function apiWeather(lat: number, lon: number): Promise<WeatherSnapshot> {
   const params = new URLSearchParams({ lat: String(lat), lon: String(lon) });
-  const data = await getJson<{ weather: WeatherSnapshot }>(`/api/weather?${params}`);
-  return data.weather;
+  try {
+    const data = await getJson<{ weather: WeatherSnapshot }>(`/api/weather?${params}`, AbortSignal.timeout(11000));
+    return validateWeather(data.weather);
+  } catch {
+    // A browser request uses a different IP from a rate-limited shared edge.
+    return fetchWeather(lat, lon);
+  }
 }
 
 export async function apiGeocode(q: string): Promise<GeoLocation[]> {

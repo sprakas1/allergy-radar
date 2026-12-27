@@ -73,6 +73,7 @@ export interface NormalizedCount {
   unit: "grains/m³" | "spores/m³";
   severity: Severity;
   familyMatch: boolean;
+  groupLabel?: string;
   matchNote?: string;
 }
 
@@ -93,9 +94,9 @@ export interface CurrentWeather {
   weatherCode?: number;
   isDay?: boolean;
   humidityPct: number;
-  precipitationMm: number;
+  precipitationMm: number | null;
   windSpeedMph: number;
-  windGustMph: number;
+  windGustMph: number | null;
   timezone: string;
 }
 
@@ -104,12 +105,13 @@ export interface DailyWeather {
   tempMaxF: number;
   weatherCode?: number;
   tempMinF: number;
-  precipitationMm: number;
-  windGustMaxMph: number;
-  humidityMeanPct: number;
+  precipitationMm: number | null;
+  windGustMaxMph: number | null;
+  humidityMeanPct: number | null;
 }
 
 export interface WeatherSnapshot {
+  source?: "nws" | "open-meteo";
   current: CurrentWeather;
   daily: DailyWeather[];
 }
@@ -156,6 +158,7 @@ export interface DashboardRow {
   severity: Severity;
   nabName?: string;
   familyMatch: boolean;
+  groupLabel?: string;
   matchNote?: string;
   forecast?: GooglePlantForecast | null;
 }

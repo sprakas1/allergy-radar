@@ -2,13 +2,13 @@ import type { WindRisk, WindRiskLevel } from "./types.ts";
 
 export const GUST_ELEVATED_MPH = 20;
 
-export function isDryAir(precipitationMm: number, humidityPct: number): boolean {
-  return precipitationMm < 0.2 && humidityPct <= 60;
+export function isDryAir(precipitationMm: number | null, humidityPct: number): boolean {
+  return precipitationMm !== null && precipitationMm < 0.2 && humidityPct <= 60;
 }
 
 export function calculateWindRisk(input: {
   windGustMph: number;
-  precipitationMm: number;
+  precipitationMm: number | null;
   humidityPct: number;
   hasActiveOutdoorPollen: boolean;
 }): WindRisk {

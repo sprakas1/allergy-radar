@@ -1,4 +1,4 @@
-import { groupReadings, summarizeReadings, uniqueStationSpecies } from "../lib/dashboard.ts";
+import { groupReadings, readingName, summarizeReadings, uniqueStationSpecies } from "../lib/dashboard.ts";
 import { calendarDaysBetween, formatIsoDate, parseIsoDate } from "../lib/dates.ts";
 import { formatDistance } from "../lib/geo.ts";
 import { disagreement } from "../lib/pollen-forecast.ts";
@@ -12,10 +12,10 @@ type ReportProps = {
   chooseCity: () => void;
 };
 
-function names(rows: DashboardRow[]) {
-  const labels = rows.map(row => row.allergen.shortLabel);
+function names(rows: DashboardRow[], labelFor = (row: DashboardRow) => row.allergen.shortLabel) {
+  const labels = rows.map(labelFor);
   return new Intl.ListFormat("en").format(labels.map((label, index) =>
-    index === 0 || /^(Bermuda|Johnson|Russian|Timothy) /.test(label) ? label : label.toLowerCase(),
+    index === 0 || /^(American|Arizona|Bahia|Bermuda|English|Johnson|Russian|Timothy|Virginia) /.test(label) ? label : label[0].toLowerCase() + label.slice(1),
   ));
 }
 
@@ -131,6 +131,8 @@ export function PersonalReadings({ rows, snapshot, edit, chooseCity }: ReportPro
   const station = snapshot?.station;
   const detected = groupReadings(rows.filter(r => r.bucket === "detected"));
   const indoor = rows.filter(r => r.allergen.indoor);
+  const quiet = groupReadings(rows.filter(r => r.bucket === "undetected"));
+  const quietGroups = quiet.filter(group => group.some(row => row.familyMatch));
   const forecasts = rows.filter(r => r.forecast?.category || r.forecast?.upi != null);
   return (
     <section className="card">
@@ -160,19 +162,33 @@ export function PersonalReadings({ rows, snapshot, edit, chooseCity }: ReportPro
           return (
             <div key={reading.allergen.id} className="py-3.5">
               <div className="flex flex-wrap items-center justify-between gap-x-3">
-                <h3 className="text-lg font-semibold">{names(group)}</h3>
+                <h3 className="text-lg font-semibold">{family ? readingName(family) : names(group)}</h3>
                 <Level severity={reading.severity} />
               </div>
               <p className="text-ink-soft">
                 {reading.count?.toLocaleString("en-US")} {reading.unit}
                 {family && ` · ${family.matchNote ?? "This count includes related plants."}`}
               </p>
+              {family && <p className="text-sm text-ink-soft">On your list · {names(group)}</p>}
             </div>
           );
         })}
         {snapshot && (
           <>
-            <ReadingGroup title="None detected" entries={rows.filter(r => r.bucket === "undetected")} />
+            {quiet.length > 0 && (
+              <div className="py-3.5">
+                <h3 className="font-semibold">None detected</h3>
+                <p className="text-ink-soft">{names(quiet.map(group => group[0]), readingName)}</p>
+                {quietGroups.map(group => {
+                  const family = group.find(row => row.familyMatch)!;
+                  return (
+                    <p key={family.allergen.id} className="mt-1 text-sm text-ink-soft">
+                      {readingName(family)} · You track {names(group.filter(row => row.familyMatch))}.
+                    </p>
+                  );
+                })}
+              </div>
+            )}
             <ReadingGroup title="No reading from this station" entries={rows.filter(r => r.bucket === "unreported")} />
           </>
         )}
@@ -185,11 +201,11 @@ export function PersonalReadings({ rows, snapshot, edit, chooseCity }: ReportPro
         {forecasts.length > 0 && (
           <div className="py-3.5">
             <h3 className="font-semibold">Today’s pollen forecast</h3>
-            {forecasts.map(({ allergen, forecast, severity, count }) => forecast && (
+            {forecasts.map(({ allergen, forecast, severity, count, familyMatch }) => forecast && (
               <p key={allergen.id} className="text-ink-soft">
                 {allergen.shortLabel} · {forecast.category ?? `Pollen index ${forecast.upi}`}
                 {forecast.category && forecast.upi !== null && ` (pollen index ${forecast.upi})`}
-                {count !== null && disagreement(severity, forecast.category) && (
+                {count !== null && !familyMatch && disagreement(severity, forecast.category) && (
                   <span className="block text-sm text-rust">The forecast differs from the last reading.</span>
                 )}
               </p>
