@@ -40,11 +40,11 @@ export async function fetchWeather(latitude: number, longitude: number): Promise
   url.searchParams.set("longitude", String(longitude));
   url.searchParams.set(
     "current",
-    "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_gusts_10m",
+    "weather_code,is_day,temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_gusts_10m",
   );
   url.searchParams.set(
     "daily",
-    "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max,relative_humidity_2m_mean",
+    "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max,relative_humidity_2m_mean",
   );
   url.searchParams.set("forecast_days", "6");
   url.searchParams.set("wind_speed_unit", "mph");
@@ -58,6 +58,8 @@ export async function fetchWeather(latitude: number, longitude: number): Promise
     current: {
       time: string;
       temperature_2m: number;
+      weather_code?: number;
+      is_day?: number;
       relative_humidity_2m: number;
       precipitation: number;
       wind_speed_10m: number;
@@ -65,6 +67,7 @@ export async function fetchWeather(latitude: number, longitude: number): Promise
     };
     daily: {
       time: string[];
+      weather_code?: number[];
       temperature_2m_max: number[];
       temperature_2m_min: number[];
       precipitation_sum: number[];
@@ -73,9 +76,12 @@ export async function fetchWeather(latitude: number, longitude: number): Promise
     };
   };
 
+  if (!Number.isFinite(json.current.temperature_2m)) throw new Error("Missing temperature");
   return {
     current: {
       time: json.current.time,
+      weatherCode: json.current.weather_code,
+      isDay: json.current.is_day === undefined ? undefined : json.current.is_day === 1,
       temperatureF: json.current.temperature_2m,
       humidityPct: json.current.relative_humidity_2m,
       precipitationMm: json.current.precipitation,
@@ -85,6 +91,7 @@ export async function fetchWeather(latitude: number, longitude: number): Promise
     },
     daily: json.daily.time.map((date, i) => ({
       date,
+      weatherCode: json.daily.weather_code?.[i],
       tempMaxF: json.daily.temperature_2m_max[i],
       tempMinF: json.daily.temperature_2m_min[i],
       precipitationMm: json.daily.precipitation_sum[i],

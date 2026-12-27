@@ -28,15 +28,20 @@ export function calendarDaysBetween(fromIso: string, toIso: string): number {
   return Math.round((b - a) / 86_400_000);
 }
 
+export function localDate(timezone?: string, now = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      year: "numeric", month: "2-digit", day: "2-digit", timeZone: timezone,
+    }).format(now);
+  } catch {
+    return todayUtcIso(now);
+  }
+}
+
 export function freshnessNote(countedOn: string, today = todayUtcIso()): string {
   const days = calendarDaysBetween(countedOn, today);
-  const when = `${weekdayUtc(countedOn)} ${formatIsoDate(countedOn)}`;
-  if (days === 0) return `Counted today (${when}).`;
-  if (days === 1) return `Yesterday's count (${when}) — NAB stations often skip weekends.`;
-  if (days > 1) {
-    return `Most recent count is ${days} days old (${when}). This is a physical trap reading, not today's modeled guess.`;
-  }
-  return `Count dated ${when}.`;
+  const date = formatIsoDate(countedOn);
+  return days > 1 ? `Last measured ${date} (${days} days old)` : `Last measured ${date}`;
 }
 
 export function isLikelyWeekendGap(countedOn: string, today = todayUtcIso()): boolean {

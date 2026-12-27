@@ -1,38 +1,29 @@
-import { ALLERGEN_BY_ID } from "./allergens.ts";
-import { formatIsoDate, freshnessNote } from "./dates.ts";
+import { buildDashboardRows } from "./dashboard.ts";
+import { freshnessNote, localDate } from "./dates.ts";
 import { stationLabel } from "./geo.ts";
 import { effectiveThreshold, meetsThreshold, SEVERITY_LABEL } from "./severity.ts";
-import type {
-  AllergyProfile,
-  DailyDigest,
-  DigestItem,
-  StationSnapshot,
-  WindRisk,
-} from "./types.ts";
+import type { AllergyProfile, DailyDigest, DashboardRow, DigestItem, StationSnapshot, WindRisk } from "./types.ts";
 
-export function collectDigestItems(profile: AllergyProfile, snapshot: StationSnapshot): DigestItem[] {
+function alertItems(profile: AllergyProfile, rows: DashboardRow[]): DigestItem[] {
+  const eligible = rows.filter(row =>
+    meetsThreshold(row.severity, effectiveThreshold(profile.alertThreshold, row.sensitivity)),
+  );
   const items: DigestItem[] = [];
-  for (const sel of profile.allergens) {
-    const def = ALLERGEN_BY_ID[sel.id];
-    if (!def || def.indoor) continue;
-    const hits = snapshot.counts.filter((c) => c.canonicalId === sel.id);
-    const best = hits.reduce<(typeof hits)[0] | undefined>(
-      (acc, row) => (!acc || row.count > acc.count ? row : acc),
-      undefined,
-    );
-    if (!best) continue;
-    const threshold = effectiveThreshold(profile.alertThreshold, sel.sensitivity);
-    if (!meetsThreshold(best.severity, threshold)) continue;
+  for (const row of eligible) {
+    if (row.count === null || !row.unit) continue;
     items.push({
-      label: def.shortLabel,
-      severity: best.severity,
-      count: best.count,
-      unit: best.unit,
-      note: best.familyMatch ? best.matchNote : undefined,
+      label: row.allergen.shortLabel,
+      severity: row.severity,
+      count: row.count,
+      unit: row.unit,
+      note: row.familyMatch ? row.matchNote ?? "The station counts related plants together." : undefined,
     });
   }
-  items.sort((a, b) => b.count - a.count);
   return items;
+}
+
+export function collectDigestItems(profile: AllergyProfile, snapshot: StationSnapshot): DigestItem[] {
+  return alertItems(profile, buildDashboardRows(profile, snapshot));
 }
 
 export function formatDailyDigest(input: {
@@ -42,43 +33,33 @@ export function formatDailyDigest(input: {
   today?: string;
 }): DailyDigest {
   const { profile, snapshot, wind } = input;
-  const items = collectDigestItems(profile, snapshot);
-  const indoorNotes = profile.allergens
-    .map((s) => ALLERGEN_BY_ID[s.id])
-    .filter((d) => d?.indoor)
-    .map((d) => `${d.shortLabel} (year-round indoor; outdoor traps do not measure this)`);
-
+  const rows = buildDashboardRows(profile, snapshot);
+  const items = alertItems(profile, rows);
+  const indoorNotes = rows.filter((r) => r.bucket === "indoor").map((r) => r.allergen.shortLabel);
   const stationName = stationLabel(snapshot.station);
-  const freshness = freshnessNote(snapshot.countedOn, input.today);
+  const freshness = freshnessNote(snapshot.countedOn, input.today ?? localDate(profile.location.timezone ?? profile.timezone));
   const empty = items.length === 0;
+  const hasReadings = rows.some((r) => r.count !== null);
+  const lines = [`Allergy Radar · ${profile.location.name}`, stationName, freshness, ""];
 
-  const lines: string[] = [];
-  lines.push(`Allergy Radar — ${profile.location.name}`);
-  lines.push(`Station: ${stationName}`);
-  lines.push(`Counted: ${formatIsoDate(snapshot.countedOn)} · ${freshness}`);
-  if (wind) lines.push(`Wind: ${wind.label} (gusts ${wind.gustMph} mph)`);
-  lines.push("");
   if (empty) {
-    lines.push(
-      `None of your selected outdoor allergens met the ${profile.alertThreshold} alert threshold on this count.`,
-    );
-  } else {
-    lines.push("Active for you:");
-    for (const item of items) {
-      const extra = item.note ? ` — ${item.note}` : "";
-      lines.push(`• ${item.label} — ${SEVERITY_LABEL[item.severity]} (${item.count} ${item.unit})${extra}`);
-    }
+    lines.push(hasReadings
+      ? "No readings reached your alert levels."
+      : rows.some((r) => !r.allergen.indoor)
+        ? "The station has no readings for your list."
+        : "You aren’t tracking any pollen or mold.");
   }
+  for (const item of items) {
+    const extra = item.note ? ` ${item.note}` : "";
+    lines.push(`• ${item.label} — ${SEVERITY_LABEL[item.severity]} (${item.count} ${item.unit})${extra}`);
+  }
+  if (wind) lines.push("", wind.detail);
   if (indoorNotes.length) {
-    lines.push("");
-    lines.push("Indoor / year-round (not in the trap):");
-    for (const note of indoorNotes) lines.push(`• ${note}`);
+    lines.push("", `Pollen stations don’t measure ${new Intl.ListFormat("en").format(indoorNotes).toLowerCase()}.`);
   }
-  lines.push("");
-  lines.push("Source: AAAAI National Allergy Bureau certified station. Not a medical diagnosis.");
 
   return {
-    title: empty ? "Quiet pollen day for your list" : `Allergy Radar: ${items.length} allergen${items.length === 1 ? "" : "s"} above threshold`,
+    title: empty ? "Allergy Radar · No alerts" : `Allergy Radar · ${items[0].label} — ${SEVERITY_LABEL[items[0].severity]}`,
     locationName: profile.location.name,
     stationName,
     countedOn: snapshot.countedOn,
@@ -86,7 +67,7 @@ export function formatDailyDigest(input: {
     items,
     wind: wind ?? {
       level: "calm",
-      label: "Dispersal risk unknown",
+      label: "Wind data unavailable",
       detail: "Weather unavailable.",
       gustMph: 0,
       dry: false,

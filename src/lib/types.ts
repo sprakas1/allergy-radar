@@ -13,7 +13,7 @@ export interface AllergenDefinition {
   shortLabel: string;
   scientific: string;
   aliases: string[];
-  /** Outdoor traps never measure these; shown as year-round indoor exposure. */
+  /** Kept on the personal list, outside the station readings. */
   indoor: boolean;
   notes?: string;
 }
@@ -90,6 +90,8 @@ export interface StationSnapshot {
 export interface CurrentWeather {
   time: string;
   temperatureF: number;
+  weatherCode?: number;
+  isDay?: boolean;
   humidityPct: number;
   precipitationMm: number;
   windSpeedMph: number;
@@ -100,6 +102,7 @@ export interface CurrentWeather {
 export interface DailyWeather {
   date: string;
   tempMaxF: number;
+  weatherCode?: number;
   tempMinF: number;
   precipitationMm: number;
   windGustMaxMph: number;
@@ -147,7 +150,8 @@ export interface GoogleDayForecast {
 export interface DashboardRow {
   allergen: AllergenDefinition;
   sensitivity: Sensitivity;
-  bucket: "active-outdoor" | "out-of-season" | "indoor";
+  bucket: "detected" | "undetected" | "unreported" | "indoor";
+  unit?: NormalizedCount["unit"];
   count: number | null;
   severity: Severity;
   nabName?: string;

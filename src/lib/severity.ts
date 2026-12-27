@@ -9,11 +9,11 @@ export const SEVERITY_RANK: Record<Severity, number> = {
 };
 
 export const SEVERITY_LABEL: Record<Severity, string> = {
-  none: "None",
+  none: "None detected",
   low: "Low",
   moderate: "Moderate",
   high: "High",
-  "very-high": "Very High",
+  "very-high": "Very high",
 };
 
 /** NAB master scale (grains or spores per cubic meter). */

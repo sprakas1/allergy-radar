@@ -3,21 +3,13 @@
 @theme {
   --font-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", serif;
   --font-sans: "Source Sans 3", "Segoe UI", Helvetica, Arial, sans-serif;
-  --color-paper: #f4efe6;
-  --color-paper-deep: #ebe4d6;
-  --color-ink: #1c1915;
-  --color-ink-soft: #5c564c;
-  --color-card: #fffcf7;
-  --color-line: #ddd4c4;
-  --color-sage: #2f5d3a;
-  --color-sage-soft: #dce8dc;
-  --color-sky: #24556e;
-  --color-rust: #9a4a1a;
-  --color-danger: #9b1c1c;
-}
-
-html {
-  scroll-behavior: smooth;
+  --color-paper: #f6f7f2;
+  --color-ink: #1d302c;
+  --color-ink-soft: #53665e;
+  --color-line: #dfe5de;
+  --color-sage: #185545;
+  --color-sage-soft: #edf5ef;
+  --color-rust: #993f1d;
 }
 
 body {
@@ -27,39 +19,134 @@ body {
   min-height: 100vh;
 }
 
-.font-display {
-  font-family: var(--font-display);
-  font-optical-sizing: auto;
+body:has(dialog[open]) { overflow: hidden; }
+::selection { background: #c5dcc8; color: #1d302c; }
+:focus-visible, label:has(input[type="file"]:focus-visible) {
+  outline: 3px solid #428979;
+  outline-offset: 3px;
+}
+button, select, summary, input[type="checkbox"] { cursor: pointer; }
+button, summary, select { touch-action: manipulation; }
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+details[open] > summary svg { transform: rotate(180deg); }
+
+@layer components {
+  .button, .icon-button, .text-button {
+    @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full font-semibold text-sage;
+  }
+  .button { @apply px-4 py-2; }
+  .icon-button { @apply size-11; }
+  .button:hover, .icon-button:hover { @apply bg-sage-soft; }
+  .button.primary { @apply bg-sage px-5 text-white hover:bg-[#0e4235]; }
+  .button.secondary { @apply border border-[#bdcec4]; }
+  .text-button:hover { @apply underline underline-offset-4; }
+  .control { @apply rounded-xl border border-[#b1c2b7] bg-white px-3 py-2.5; }
+  .panel, .card {
+    @apply min-w-0 rounded-[1.4rem] border border-line bg-white;
+    box-shadow: 0 2px 4px #1f432207, 0 8px 24px #1f432203;
+  }
+  .card { @apply px-5 py-4 sm:px-7 sm:py-5; }
+  .section-title { @apply font-display text-2xl leading-[2.75rem] tracking-tight; }
 }
 
-::selection {
-  background: #c5dcc8;
+dialog {
+  margin: auto;
+  width: min(34rem, calc(100% - 1.5rem));
+  max-width: 100%;
+  max-height: 90dvh;
+  border-radius: 1.4rem;
+  color: var(--color-ink);
+  box-shadow: 0 20px 80px #0b261f33;
+}
+dialog::backdrop { background: #0e2d285c; }
+
+.weather-now {
+  @apply relative isolate min-w-0 overflow-hidden px-5 pt-5 pb-16 sm:px-8 sm:pt-7 sm:pb-22;
+  color: #103e36;
+  background: linear-gradient(165deg, #d9f0ed 0%, #e8f4e8 54%, #ffedc1 85%);
+}
+.weather-now::before,
+.weather-now::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.weather-now:not(.clear)::before { display: none; }
+.weather-now.clear h2 { margin-right: 4.75rem; }
+.weather-now::before {
+  width: clamp(44px, 4.8vw, 66px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  right: 9%;
+  top: 14%;
+  background: #ffcf72;
+  box-shadow: 0 0 0 12px #ffe6a959, 0 0 0 25px #fff2bd61;
+}
+.weather-now::after {
+  bottom: -1px;
+  height: min(50%, 165px);
+  width: 100%;
+  left: 0;
+  background: url("/hills.svg") center bottom / 100% 100% no-repeat;
+  z-index: -1;
+}
+.weather-now.night {
+  color: #f6fff9;
+  background:
+    radial-gradient(1px 1px at 71% 11%, #f2ffef, transparent),
+    radial-gradient(1.6px 1.6px at 58% 26%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 77% 40%, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 95% 14%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 34% 10%, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 91% 48%, #fff, transparent),
+    radial-gradient(1px 1px at 66% 45%, white, transparent),
+    radial-gradient(ellipse at 84% 28%, #58849188, transparent 31%),
+    linear-gradient(156deg, #153043, #1f515c 59%, #81a6a1);
+}
+.weather-now.night::before {
+  background: transparent;
+  box-shadow: -11px 9px 0 0 #fff6d2;
+  transform: translate(12px, -14px);
+}
+.weather-now.night::after { filter: brightness(.69) hue-rotate(18deg) saturate(.75); }
+.weather-now.night button:focus-visible { outline-color: white; }
+.summary h2 {
+  @apply font-display text-[1.85rem] leading-[1.14] tracking-tight lg:text-[2.25rem];
+  text-wrap: balance;
+}
+.summary p { @apply mt-2.5 text-[1.075rem] leading-snug text-ink-soft; }
+.level {
+  @apply inline-flex items-center gap-2 font-semibold;
+}
+.level::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--dot); }
+.level-none { --dot: #b5c4bb; color: var(--color-ink-soft); }
+.level-low { --dot: #63a560; color: #356536; }
+.level-moderate { --dot: #edae27; color: #825902; }
+.level-high { --dot: #e37b40; color: var(--color-rust); }
+.level-very-high { --dot: #c93a42; color: #98262b; }
+.forecast thead th { @apply pb-2 text-sm font-semibold text-ink-soft; }
+.forecast tbody th { @apply py-3.5 font-normal; }
+.forecast svg { margin-inline: auto; }
+
+@media (48rem <= width < 58rem) {
+  .weather-now { padding-inline: 1.25rem; }
+  .weather-now::before { top: 2.5rem; }
+  .weather-now.clear h2 { margin-right: 3.5rem; }
 }
 
-input,
-select,
-textarea,
-button {
-  font-family: inherit;
+@media (width < 40rem) {
+  header .button { padding: .5rem; }
+  header .button.primary { padding-inline: .9rem; font-size: .94rem; }
+  .weather-now.clear h2 { margin-right: 4rem; }
+  .weather-now::before { top: 2.25rem; }
+  .weather-now::after { height: min(46%, 130px); }
 }
 
-.severity-none {
-  background: #eef1ea;
-  color: #3f4a3d;
-}
-.severity-low {
-  background: #e4f0c9;
-  color: #3d5a12;
-}
-.severity-moderate {
-  background: #f8e3b0;
-  color: #6b4a08;
-}
-.severity-high {
-  background: #f3c9a8;
-  color: #7a3410;
-}
-.severity-very-high {
-  background: #f3c0c0;
-  color: #7f1515;
+@media (width < 23rem) {
+  header img, .weather-now::before { display: none; }
+  .weather-now.clear h2 { margin-right: 0; }
+  .weather-now::after { height: 90px; }
+  .card { padding-inline: 1rem; }
+  .forecast { font-size: .9rem; }
 }

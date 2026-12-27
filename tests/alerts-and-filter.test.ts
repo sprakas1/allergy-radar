@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { collectDigestItems, formatDailyDigest } from "../src/lib/alerts.ts";
-import { buildDashboardRows } from "../src/lib/dashboard.ts";
+import { buildDashboardRows, summarizeReadings } from "../src/lib/dashboard.ts";
 import { GEORGETOWN_STATION_ID } from "../src/lib/constants.ts";
 import { DEFAULT_LOCATION, defaultProfile } from "../src/lib/profile.ts";
 import { effectiveThreshold, meetsThreshold } from "../src/lib/severity.ts";
@@ -56,7 +56,7 @@ const profile: AllergyProfile = {
 };
 
 describe("personalized filtering", () => {
-  it("splits active outdoor, zero, and indoor buckets", () => {
+  it("distinguishes a detection, a measured zero, and an allergen at home", () => {
     const rows = buildDashboardRows(
       profile,
       snapshot([
@@ -65,10 +65,41 @@ describe("personalized filtering", () => {
         count({ canonicalId: "grass", count: 0, severity: "none", nabCategory: "GRASS" }),
       ]),
     );
-    expect(rows.find((r) => r.allergen.id === "mountain-cedar")?.bucket).toBe("active-outdoor");
-    expect(rows.find((r) => r.allergen.id === "oak")?.bucket).toBe("out-of-season");
+    expect(rows.find((r) => r.allergen.id === "mountain-cedar")?.bucket).toBe("detected");
+    expect(rows.find((r) => r.allergen.id === "oak")?.bucket).toBe("undetected");
     expect(rows.find((r) => r.allergen.id === "dust-mites")?.bucket).toBe("indoor");
     expect(rows.find((r) => r.allergen.id === "dust-mites")?.count).toBeNull();
+  });
+
+  it("keeps missing measurements distinct from measured zeros", () => {
+    const rows = buildDashboardRows(profile, snapshot([count({ canonicalId: "oak", count: 0, severity: "none" })]));
+    expect(rows.find(r => r.allergen.id === "mountain-cedar")).toMatchObject({ bucket: "unreported", count: null });
+    expect(rows.find(r => r.allergen.id === "oak")).toMatchObject({ bucket: "undetected", count: 0 });
+    expect(summarizeReadings(rows).detail).toMatch(/missing|no reading/i);
+    expect(summarizeReadings(buildDashboardRows(profile, null)).title).toMatch(/no readings/i);
+  });
+
+  it("describes levels in order without treating a positive count as high", () => {
+    const rows = buildDashboardRows(profile, snapshot([
+      count({ canonicalId: "oak", count: 4, severity: "low" }),
+      count({ canonicalId: "grass", count: 8, severity: "moderate" }),
+      count({ canonicalId: "mountain-cedar", count: 201, severity: "high" }),
+    ]));
+    expect(summarizeReadings(rows)).toEqual({
+      title: "Mountain cedar was high.",
+      detail: "Grass pollen was moderate. Oak was low.",
+    });
+  });
+
+  it("reports one grass measurement even when several grasses are tracked", () => {
+    const rows = buildDashboardRows({
+      ...profile,
+      allergens: [{ id: "grass", sensitivity: "mild" }, { id: "bermuda", sensitivity: "strong" }],
+    }, snapshot([
+      count({ canonicalId: "grass", nabName: "Poaceae", count: 2, severity: "low" }),
+      count({ canonicalId: "bermuda", nabName: "Poaceae", count: 2, severity: "low", familyMatch: true }),
+    ]));
+    expect(summarizeReadings(rows)).toEqual({ title: "Grass pollen was low.", detail: "" });
   });
 
   it("ranks High mountain cedar above Low mold even when mold's raw count is larger", () => {
@@ -106,7 +137,7 @@ describe("alert formatting", () => {
       count({ canonicalId: "grass", count: 12, severity: "moderate", nabCategory: "GRASS" }),
     ]);
     const items = collectDigestItems(profile, snap);
-    expect(items.map((i) => i.label)).toEqual(["Mountain Cedar"]);
+    expect(items.map((i) => i.label)).toEqual(["Mountain cedar"]);
   });
 
   it("strong sensitivity alerts one band earlier", () => {
@@ -140,9 +171,9 @@ describe("alert formatting", () => {
     });
     expect(digest.empty).toBe(false);
     expect(digest.text).toContain("Dec 23, 2026");
-    expect(digest.text).toContain("Mountain Cedar — High (201 grains/m³)");
-    expect(digest.text).toContain("Elevated dispersal risk");
-    expect(digest.text).toContain("Dust Mites");
+    expect(digest.text).toContain("Mountain cedar — High (201 grains/m³)");
+    expect(digest.text).toContain("gusts up to 28 mph");
+    expect(digest.text).toContain("dust mites");
     expect(digest.text).not.toContain("Oak —");
   });
 
@@ -159,6 +190,6 @@ describe("alert formatting", () => {
       today: "2026-12-27",
     });
     expect(digest.empty).toBe(true);
-    expect(digest.text).toMatch(/none of your selected outdoor allergens/i);
+    expect(digest.text).toMatch(/no readings reached your alert levels/i);
   });
 });

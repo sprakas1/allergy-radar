@@ -66,7 +66,7 @@ export function formatDistance(miles: number | undefined): string {
 }
 
 export function stationLabel(station: Pick<NabStation, "name" | "displayCity" | "city" | "state">): string {
-  const place = station.displayCity || station.city;
+  const place = station.city || station.displayCity;
   const region = station.state ? `${place}, ${station.state}` : place;
   return `${station.name} (${region})`;
 }

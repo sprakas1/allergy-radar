@@ -118,17 +118,23 @@ async function sendResend(
 
 export function describeNotifySetup(): string {
   return [
-    "Pick one free channel (you can enable several):",
+    "Daily allergy alerts",
     "",
-    "1. ntfy.sh — no signup. Set NTFY_TOPIC=allergy-radar-yourname and subscribe with the ntfy app.",
+    "Download your profile from My allergens. To receive alerts, the person running Allergy Radar needs to set up delivery separately. Keep the profile and delivery settings private.",
+    "",
+    "Delivery options",
+    "",
+    "1. ntfy — set NTFY_TOPIC and subscribe to that topic in the ntfy app.",
     "2. Discord or Slack — paste an incoming-webhook URL as DISCORD_WEBHOOK_URL or SLACK_WEBHOOK_URL.",
     "3. Generic webhook — WEBHOOK_URL receives { title, text } JSON.",
     "4. Telegram — create a bot with @BotFather, then TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID.",
-    "5. Email — RESEND_API_KEY, RESEND_FROM, RESEND_TO (Resend has a free tier).",
+    "5. Email — set RESEND_API_KEY, RESEND_FROM and RESEND_TO.",
     "",
-    "Then either:",
-    "  • Cloudflare Worker cron (wrangler secret put … && wrangler deploy —config worker/wrangler.toml).",
-    "    Cron runs inside the Worker; it does not need public HTTP. Set DIGEST_API_TOKEN only if you will call GET /api/digest or POST /api/digest with send:true.",
-    "  • VPS: cron 0 12 * * *  cd /opt/allergy-radar && npm run notify",
+    "Scheduling instructions for the site owner",
+    "  • Cloudflare Worker — use the downloaded file as the ALLERGY_PROFILE_JSON secret. Add your delivery settings as secrets and deploy with worker/wrangler.toml.",
+    "    The Worker handles scheduling internally. For GET /api/digest or POST /api/digest with send:true, set DIGEST_API_TOKEN and send it as a Bearer token.",
+    "  • Server — save allergy-profile.json in the project folder, set the delivery options and schedule npm run notify.",
+    "    Example crontab entry for noon in the server’s time zone",
+    "    0 12 * * *  cd /opt/allergy-radar && npm run notify",
   ].join("\n");
 }

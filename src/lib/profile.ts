@@ -88,12 +88,8 @@ export function profileToHash(profile: AllergyProfile): string {
   params.set("city", profile.location.name);
   if (profile.stationId) params.set("station", profile.stationId);
   params.set("th", profile.alertThreshold);
-  if (profile.allergens.length) {
-    params.set(
-      "a",
-      profile.allergens.map((a) => `${a.id}:${a.sensitivity[0]}`).join(","),
-    );
-  }
+  const flags = { mild: "m", moderate: "o", strong: "s" };
+  params.set("a", profile.allergens.map((a) => `${a.id}:${flags[a.sensitivity]}`).join(","));
   return `#${params.toString()}`;
 }
 
@@ -109,7 +105,7 @@ export function profileFromHash(hash: string): Partial<AllergyProfile> | null {
   const lat = Number(params.get("lat"));
   const lon = Number(params.get("lon"));
   const city = params.get("city");
-  if (Number.isFinite(lat) && Number.isFinite(lon)) {
+  if (params.has("lat") && params.has("lon") && Number.isFinite(lat) && Number.isFinite(lon)) {
     out.location = {
       name: city || `${lat.toFixed(2)}, ${lon.toFixed(2)}`,
       latitude: lat,
@@ -121,7 +117,7 @@ export function profileFromHash(hash: string): Partial<AllergyProfile> | null {
   const th = params.get("th");
   if (isSeverity(th) && th !== "none") out.alertThreshold = th;
   const a = params.get("a");
-  if (a) {
+  if (a !== null) {
     out.allergens = a
       .split(",")
       .map((part) => {

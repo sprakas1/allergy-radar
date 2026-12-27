@@ -4,21 +4,30 @@ import { applyPreset, defaultProfile, parseProfile, profileFromHash, profileToHa
 describe("profile", () => {
   it("defaults to Austin, Texas and the Central Texas preset without personal medical data", () => {
     const profile = defaultProfile();
-    expect(profile.location.name).toBe("Austin, Texas");
-    expect(profile.location.latitude).toBe(30.2672);
-    expect(profile.location.longitude).toBe(-97.7431);
+    expect(profile.location).toEqual({
+      name: "Austin, Texas",
+      latitude: 30.2672,
+      longitude: -97.7431,
+      admin1: "Texas",
+      country: "United States",
+      timezone: "America/Chicago",
+    });
     expect(profile.allergens.some((a) => a.id === "mountain-cedar")).toBe(true);
-    const blob = JSON.stringify(profile);
-    expect(blob).not.toMatch(/sharan|sprakas|lab report|ige/i);
-    expect(blob.toLowerCase()).not.toContain("cedar park");
-    expect(blob).not.toContain("78613");
+    expect(Object.keys(profile).sort()).toEqual([
+      "alertThreshold", "allergens", "location", "stationId", "timezone", "version",
+    ]);
+    for (const item of profile.allergens) expect(Object.keys(item).sort()).toEqual(["id", "sensitivity"]);
   });
 
   it("round-trips through a URL hash", () => {
     const profile = defaultProfile();
     const restored = profileFromHash(profileToHash(profile));
     expect(restored?.stationId).toBe(profile.stationId);
-    expect(restored?.allergens?.map((a) => a.id)).toEqual(profile.allergens.map((a) => a.id));
+    expect(restored?.allergens).toEqual(profile.allergens);
+  });
+
+  it("keeps an empty list empty when shared", () => {
+    expect(profileFromHash(profileToHash({ ...defaultProfile(), allergens: [] }))?.allergens).toEqual([]);
   });
 
   it("ignores unknown allergen ids on import", () => {

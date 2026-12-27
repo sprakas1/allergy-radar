@@ -22,21 +22,17 @@ export function calculateWindRisk(input: {
   else if (gusty && dry) level = "watch";
 
   const labels: Record<WindRiskLevel, string> = {
-    calm: "Dispersal risk low",
-    watch: "Dispersal watch",
-    elevated: "Elevated dispersal risk",
+    calm: gusty ? "Gusty winds" : "Light winds",
+    watch: "Gusty winds",
+    elevated: "Dry, gusty winds",
   };
 
   const gust = Math.round(input.windGustMph);
-  let detail: string;
+  let detail = `Gusts up to ${gust} mph today.`;
   if (level === "elevated") {
-    detail = `Dry air plus gusts of ${gust} mph during active pollen — grains travel farther than a calm, humid day.`;
-  } else if (level === "watch" && gusty && !dry) {
-    detail = `Gusts of ${gust} mph, but recent moisture may keep some grains from lofting.`;
-  } else if (level === "watch" && gusty && dry && !activePollen) {
-    detail = `Dry and gusty (${gust} mph), but today's selected outdoor allergens are at None.`;
-  } else {
-    detail = `Gusts ${gust} mph. Spike risk rises when it is dry and ≥ ${GUST_ELEVATED_MPH} mph during an active season.`;
+    detail = `Dry air and gusts up to ${gust} mph could spread pollen and mold spores today.`;
+  } else if (level === "watch") {
+    detail = `Expect gusts up to ${gust} mph today.`;
   }
 
   return { level, label: labels[level], detail, gustMph: gust, dry, activePollen };

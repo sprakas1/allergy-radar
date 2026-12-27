@@ -64,12 +64,12 @@ function scoreAllergen(
       /\bcypress\b/.test(hay) && !/\bcedar\b|\bjuniper\b|\bcupressaceae\b/.test(hay);
     if (isCypressOnly) return null;
     if (/\bcupressaceae\b|\bjuniper\b|\bcedar\b|\bjuniperus\b/.test(hay)) {
-      const family = /\bcupressaceae\b/.test(hay) && !/\bcedar\b|\bjuniper\b/.test(hay);
+      const family = /\bcupressaceae\b/.test(hay);
       return {
         allergen,
         familyMatch: family,
         note: family
-          ? "Station reports Cupressaceae (cedar / juniper / cypress family)."
+          ? "Includes other junipers."
           : undefined,
       };
     }
@@ -84,7 +84,7 @@ function scoreAllergen(
       return {
         allergen,
         familyMatch: true,
-        note: "Station reports Cupressaceae family, not cypress specifically.",
+        note: "The count covers the whole cypress family.",
       };
     }
     return null;
@@ -98,7 +98,7 @@ function scoreAllergen(
       return {
         allergen,
         familyMatch: true,
-        note: "Station reports grass family, not this species.",
+        note: "The station counts all grasses together.",
       };
     }
     return null;
@@ -120,7 +120,7 @@ function scoreAllergen(
       return {
         allergen,
         familyMatch: true,
-        note: "Station reports Chenopodiaceae / Amaranthaceae as a group.",
+        note: "The station groups several related weeds together.",
       };
     }
     return null;

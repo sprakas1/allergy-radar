@@ -67,3 +67,5 @@ export async function apiDigest(profile: AllergyProfile): Promise<DailyDigest> {
   if (!res.ok || !json.digest) throw new Error(json.error || "Digest failed");
   return json.digest;
 }
+
+export const setupUrl = `${BASE}/api/setup`;

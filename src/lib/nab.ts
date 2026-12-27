@@ -1,4 +1,4 @@
-import stationsSeed from "../data/nab-stations.json";
+import stationsSeed from "../data/nab-stations.json" with { type: "json" };
 import { GEORGETOWN_CLINIC, AAAAI_GRAPHQL, GEORGETOWN_STATION_ID } from "./constants.ts";
 import { freshnessNote } from "./dates.ts";
 import { haversineMiles, isValidCoord } from "./geo.ts";
