@@ -1,0 +1,10 @@
+services:
+  allergy-radar:
+    build: .
+    ports:
+      - "4321:4321"
+    env_file:
+      - .env
+    volumes:
+      - ./allergy-profile.json:/app/allergy-profile.json:ro
+    restart: unless-stopped
