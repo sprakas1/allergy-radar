@@ -127,7 +127,8 @@ export function describeNotifySetup(): string {
     "5. Email — RESEND_API_KEY, RESEND_FROM, RESEND_TO (Resend has a free tier).",
     "",
     "Then either:",
-    "  • Cloudflare Worker cron (wrangler secret put … && wrangler deploy —config worker/wrangler.toml)",
+    "  • Cloudflare Worker cron (wrangler secret put … && wrangler deploy —config worker/wrangler.toml).",
+    "    Cron runs inside the Worker; it does not need public HTTP. Set DIGEST_API_TOKEN only if you will call GET /api/digest or POST /api/digest with send:true.",
     "  • VPS: cron 0 12 * * *  cd /opt/allergy-radar && npm run notify",
   ].join("\n");
 }

@@ -39,11 +39,11 @@ describe("normalizeCollections", () => {
 });
 
 describe("nearestStations", () => {
-  it("selects Georgetown for Cedar Park, TX", () => {
-    const nearby = nearestStations(seedStations(), 30.5052, -97.82029, 3);
+  it("selects Georgetown for Austin, TX", () => {
+    const nearby = nearestStations(seedStations(), 30.2672, -97.7431, 3);
     expect(nearby[0]?.id).toBe(GEORGETOWN_STATION_ID);
     expect(nearby[0]?.distanceMiles).toBeGreaterThan(5);
-    expect(nearby[0]?.distanceMiles).toBeLessThan(20);
+    expect(nearby[0]?.distanceMiles).toBeLessThan(40);
   });
 
   it("prefers a public map station over a closer unpublished site", () => {

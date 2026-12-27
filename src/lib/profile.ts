@@ -6,9 +6,9 @@ export const PROFILE_VERSION = 1 as const;
 export const STORAGE_KEY = "allergy-radar:profile:v1";
 
 export const DEFAULT_LOCATION: GeoLocation = {
-  name: "Cedar Park, Texas",
-  latitude: 30.5052,
-  longitude: -97.82029,
+  name: "Austin, Texas",
+  latitude: 30.2672,
+  longitude: -97.7431,
   admin1: "Texas",
   country: "United States",
   timezone: "America/Chicago",

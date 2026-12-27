@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORY_LABEL, CATEGORY_ORDER, PRESETS, allergensByCategory } from "../lib/allergens.ts";
 import { formatDailyDigest } from "../lib/alerts.ts";
-import { apiCounts, apiDigest, apiForecast, apiGeocode, apiStations, apiWeather } from "../lib/client-api.ts";
+import { apiCounts, apiForecast, apiGeocode, apiStations, apiWeather } from "../lib/client-api.ts";
 import { describeNotifySetup } from "../lib/notify.ts";
 import { disagreement } from "../lib/pollen-forecast.ts";
 import { buildDashboardRows, uniqueStationSpecies, windRiskFor } from "../lib/dashboard.ts";
@@ -21,7 +21,6 @@ import { SEVERITY_LABEL } from "../lib/severity.ts";
 import { fetchWeather, searchLocations } from "../lib/weather.ts";
 import type {
   AllergyProfile,
-  DailyDigest,
   GeoLocation,
   GoogleDayForecast,
   NabStation,
@@ -53,7 +52,6 @@ export default function App() {
     configured: false,
     days: [],
   });
-  const [digest, setDigest] = useState<DailyDigest | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loadKey = `${profile.location.latitude},${profile.location.longitude},${profile.stationId ?? ""}`;
   const [readyKey, setReadyKey] = useState<string | null>(null);
@@ -123,16 +121,9 @@ export default function App() {
   );
   const wind = useMemo(() => windRiskFor(weather, rows), [weather, rows]);
   const liveDigest = useMemo(() => {
-    if (!liveSnapshot || !wind) return digest;
+    if (!liveSnapshot) return null;
     return formatDailyDigest({ profile, snapshot: liveSnapshot, wind });
-  }, [profile, liveSnapshot, wind, digest]);
-
-  useEffect(() => {
-    if (!liveSnapshot) return;
-    void apiDigest(profile)
-      .then(setDigest)
-      .catch(() => setDigest(liveDigest));
-  }, [profile, liveSnapshot, liveDigest]);
+  }, [profile, liveSnapshot, wind]);
 
   async function onSearch(value: string) {
     setQuery(value);
@@ -457,7 +448,7 @@ export default function App() {
               <input
                 value={query}
                 onChange={(e) => void onSearch(e.target.value)}
-                placeholder="Cedar Park, Austin, 78613…"
+                placeholder="Austin, Georgetown…"
                 className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 outline-none ring-sage/30 focus:ring-2"
               />
               {searching && <p className="mt-1 text-xs text-ink-soft">Searching…</p>}
@@ -625,8 +616,8 @@ export default function App() {
       <footer className="mt-12 border-t border-line pt-6 text-sm text-ink-soft">
         <p>
           Counts: AAAAI National Allergy Bureau certified stations (public GraphQL). Weather: Open-Meteo. Optional
-          forecast: Google Maps Pollen API. This is not medical advice and ships with a demo Cedar Park, TX location —
-          never anyone's lab report.
+          forecast: Google Maps Pollen API. This is not medical advice and ships with a demo Austin, TX location —
+          never anyone's lab report. Selections stay in this browser.
         </p>
       </footer>
     </div>

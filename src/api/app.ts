@@ -6,7 +6,8 @@ import { nearestStations } from "../lib/geo.ts";
 import { attachDistance, fetchStationSnapshot, fetchStations, seedStations } from "../lib/nab.ts";
 import { deliverDigest, describeNotifySetup, type NotifyEnv } from "../lib/notify.ts";
 import { fetchGoogleForecast } from "../lib/pollen-forecast.ts";
-import { parseProfile } from "../lib/profile.ts";
+import { digestTokenAccepted } from "../lib/digest-auth.ts";
+import { DEFAULT_LOCATION, parseProfile } from "../lib/profile.ts";
 import { fetchWeather, searchLocations } from "../lib/weather.ts";
 import type { AllergyProfile } from "../lib/types.ts";
 
@@ -14,6 +15,8 @@ export type ApiEnv = NotifyEnv & {
   GOOGLE_POLLEN_API_KEY?: string;
   ALLERGY_PROFILE_JSON?: string;
   ALERT_THRESHOLD?: string;
+  /** Bearer token required to read ALLERGY_PROFILE_JSON or send notifications over HTTP. */
+  DIGEST_API_TOKEN?: string;
 };
 
 export const app = new Hono<{ Bindings: ApiEnv }>();
@@ -43,7 +46,7 @@ app.get("/api/stations", async (c) => {
   if (Number.isFinite(lat) && Number.isFinite(lon)) {
     stations = nearestStations(stations, lat, lon, q ? 20 : 8);
   } else {
-    stations = attachDistance(stations, 30.5052, -97.82029)
+    stations = attachDistance(stations, DEFAULT_LOCATION.latitude, DEFAULT_LOCATION.longitude)
       .filter((s) => s.isOnMap)
       .slice(0, 40);
   }
@@ -108,11 +111,16 @@ app.get("/api/forecast", async (c) => {
 
 app.get("/api/setup", (c) => c.text(describeNotifySetup()));
 
-function profileFromRequest(c: { env?: ApiEnv; req: { query: (k: string) => string | undefined } }, body?: unknown): AllergyProfile {
-  if (body) return parseProfile(body);
-  if (c.env?.ALLERGY_PROFILE_JSON) {
+type DigestBody = { profile?: unknown; send?: boolean };
+
+function digestAuthorized(c: { env?: ApiEnv; req: { header: (name: string) => string | undefined } }): boolean {
+  return digestTokenAccepted(c.env?.DIGEST_API_TOKEN, c.req.header("Authorization"));
+}
+
+function profileFromSecret(env?: ApiEnv): AllergyProfile {
+  if (env?.ALLERGY_PROFILE_JSON) {
     try {
-      return parseProfile(JSON.parse(c.env.ALLERGY_PROFILE_JSON));
+      return parseProfile(JSON.parse(env.ALLERGY_PROFILE_JSON));
     } catch {
       return parseProfile(null);
     }
@@ -120,31 +128,17 @@ function profileFromRequest(c: { env?: ApiEnv; req: { query: (k: string) => stri
   return parseProfile(null);
 }
 
-app.post("/api/digest", async (c) => {
-  const body = (await c.req.json().catch(() => null)) as { profile?: unknown; send?: boolean } | null;
-  const profile = profileFromRequest(c, body?.profile ?? body);
-  if (!profile.stationId) return c.json({ error: "profile.stationId is required" }, 400);
-  try {
-    const snapshot = await fetchStationSnapshot(profile.stationId, {
-      lat: profile.location.latitude,
-      lon: profile.location.longitude,
-    });
-    const weather = await fetchWeather(profile.location.latitude, profile.location.longitude).catch(() => null);
-    const rows = buildDashboardRows(profile, snapshot, null);
-    const wind = windRiskFor(weather, rows);
-    const digest = formatDailyDigest({ profile, snapshot, wind });
-    const send = Boolean(body?.send);
-    const delivery = send ? await deliverDigest(digest.text, digest.title, c.env ?? {}) : [];
-    return c.json({ digest, delivery });
-  } catch (err) {
-    return c.json({ error: err instanceof Error ? err.message : String(err) }, 502);
-  }
-});
+/** Client-supplied profile only — never falls back to ALLERGY_PROFILE_JSON. */
+function clientProfilePayload(body: unknown): unknown | undefined {
+  if (!body || typeof body !== "object") return undefined;
+  const obj = body as Record<string, unknown>;
+  if ("profile" in obj && obj.profile != null) return obj.profile;
+  if ("stationId" in obj || "allergens" in obj || "location" in obj) return body;
+  return undefined;
+}
 
-app.get("/api/digest", async (c) => {
-  const profile = profileFromRequest(c);
-  if (!profile.stationId) return c.json({ error: "Configure ALLERGY_PROFILE_JSON or POST a profile" }, 400);
-  const snapshot = await fetchStationSnapshot(profile.stationId, {
+async function buildDigestResponse(profile: AllergyProfile, env: ApiEnv | undefined, send: boolean) {
+  const snapshot = await fetchStationSnapshot(profile.stationId!, {
     lat: profile.location.latitude,
     lon: profile.location.longitude,
   });
@@ -152,7 +146,37 @@ app.get("/api/digest", async (c) => {
   const rows = buildDashboardRows(profile, snapshot, null);
   const wind = windRiskFor(weather, rows);
   const digest = formatDailyDigest({ profile, snapshot, wind });
-  return c.json({ digest });
+  const delivery = send ? await deliverDigest(digest.text, digest.title, env ?? {}) : [];
+  return { digest, delivery };
+}
+
+app.post("/api/digest", async (c) => {
+  const body = (await c.req.json().catch(() => null)) as DigestBody | null;
+  const send = Boolean(body?.send);
+  const clientPayload = clientProfilePayload(body);
+  // send:true or missing client profile would read ALLERGY_PROFILE_JSON / fire notifications.
+  if ((send || clientPayload === undefined) && !digestAuthorized(c)) {
+    return c.json({ error: "Forbidden" }, 403);
+  }
+  const profile = clientPayload !== undefined ? parseProfile(clientPayload) : profileFromSecret(c.env);
+  if (!profile.stationId) return c.json({ error: "profile.stationId is required" }, 400);
+  try {
+    return c.json(await buildDigestResponse(profile, c.env, send));
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : String(err) }, 502);
+  }
+});
+
+app.get("/api/digest", async (c) => {
+  if (!digestAuthorized(c)) return c.json({ error: "Forbidden" }, 403);
+  const profile = profileFromSecret(c.env);
+  if (!profile.stationId) return c.json({ error: "Configure ALLERGY_PROFILE_JSON or POST a profile" }, 400);
+  try {
+    const { digest } = await buildDigestResponse(profile, c.env, false);
+    return c.json({ digest });
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : String(err) }, 502);
+  }
 });
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));
