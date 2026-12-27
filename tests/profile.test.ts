@@ -13,6 +13,9 @@ describe("profile", () => {
       timezone: "America/Chicago",
     });
     expect(profile.allergens.some((a) => a.id === "mountain-cedar")).toBe(true);
+    const blob = JSON.stringify(profile).toLowerCase();
+    expect(blob).not.toContain("cedar park");
+    expect(blob).not.toContain("78613");
     expect(Object.keys(profile).sort()).toEqual([
       "alertThreshold", "allergens", "location", "stationId", "timezone", "version",
     ]);
